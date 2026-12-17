@@ -68,7 +68,7 @@ public final class FireTV implements LocalServer.Gateway {
         String pin=new JSONObject(body).optString("pin","");if(!pin.matches("[0-9]{4}"))throw new LocalServer.Problem(400,"Enter the four digits shown on your TV");
         String text=request("POST","/v1/FireTV/pin/verify",new JSONObject().put("pin",pin),false);
         String token=new JSONObject(text).optString("description","");
-        if(token.length()<8||token.length()>4096||token.equalsIgnoreCase("failed"))return false;
+        if(token.isEmpty()||token.length()>4096||token.equalsIgnoreCase("ok")||token.equalsIgnoreCase("failed")||!token.matches("[!-~]+"))return false;
         if(observedCertificate.isEmpty())throw new IOException("No TV certificate");
         prefs.edit().putString("tv_token",token).putString("tv_certificate",observedCertificate).apply();return true;
     }
