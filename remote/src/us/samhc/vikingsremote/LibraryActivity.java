@@ -31,7 +31,7 @@ public final class LibraryActivity extends Activity {
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);TextView title=text("Apps",36,Color.WHITE);title.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         Button store=action("Get apps",()->open("app.flicky"));header.addView(store,new LinearLayout.LayoutParams(dp(145),dp(58)));
         Button remote=action("Remote settings",()->startActivity(new Intent(this,SetupActivity.class)));LinearLayout.LayoutParams remoteSize=new LinearLayout.LayoutParams(dp(180),dp(58));remoteSize.leftMargin=dp(14);header.addView(remote,remoteSize);root.addView(header);
-        TextView hint=text("Open an app. Hold OK for app details or uninstall.",14,0xffaebdcb);hint.setPadding(0,dp(14),0,dp(22));root.addView(hint);
+        TextView hint=text("Open an app. Hold OK or press Menu for app details or uninstall.",14,0xffaebdcb);hint.setPadding(0,dp(14),0,dp(22));root.addView(hint);
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));GridLayout grid=new GridLayout(this);grid.setColumnCount(4);scroll.addView(grid);
         PackageManager pm=getPackageManager();Map<String,ResolveInfo> apps=new TreeMap<>();
         for(String category:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER})for(ResolveInfo info:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category),0)){
