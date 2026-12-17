@@ -135,9 +135,24 @@ contains source and release binaries, not TV credentials or signing-key backups.
 ## Final runtime build
 
 Signed CI [49978887684](https://github.com/samhcus/vikings-remote/actions/runs/49978887684)
-passed for runtime source`a959158`. The installed APK is1934696bytes,
+passed for runtime source`a959158`. The hardware-tested candidate APK is1934696bytes,
 SHA256`9c535f31e97383d6d29574995e2aef973f66bab46867d4af57b48c4fdc41b271`. A fresh full reboot retained
 pairing, exact timer deadline and quiet mode; Home was the startup activity and
 the first final-build Home command succeeded. Volume returned to its original
 level and the test timer was cancelled. No package/setup activity had to be
 opened manually after boot.
+
+## Published release and maintenance closure
+
+[Raven Remote0.2.0](https://github.com/samhcus/vikings-remote/releases/tag/v0.2.0)
+was built by signed main-branch CI49979819789 from`39b19ee`. Its runtime source
+is identical to the tested`a959158` tree. The published APK is1934696bytes,
+SHA256`f2e49a94307f535a05a8f40dc092438d703e67a73a571efceac9414a5e78384e`. A read of the TV's
+installed APK matched those release bytes exactly. Pairing and Home control
+continued after that signed update.
+
+Network ADB was disabled as the last device-maintenance action. A fresh
+connection to5555 failed while8765 remained available; the paired status and
+native Home command still succeeded. The TV reported awake, quiet mode off and
+no test timer remaining. Physical iPhone Safari/home-screen acceptance and
+long-term unattended endurance remain separate checks.
