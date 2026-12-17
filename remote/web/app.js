@@ -394,13 +394,13 @@ $('background-set').addEventListener('click',async()=>{
   photoUploading=true;$('background-error').textContent='';renderBackground();
   const ok=await command('background/photo',photoBlob,$('background-set'),'Background set.');
   photoUploading=false;
-  if(ok&&features?.background?.mode==='photo')clearPhoto();
+  if(ok&&features?.background?.mode==='photo'){clearPhoto();$('background-choose').focus();}
   else $('background-error').textContent=ok?'Background not confirmed. Reconnect to check the TV.':$('message').textContent;
   renderBackground();
 });
 $('background-motion').addEventListener('click',async()=>{
   const ok=await command('background/motion',{},$('background-motion'));
-  if(ok)message(features?.background?.mode==='motion'?'Motion background restored.':'Background not confirmed. Reconnect to check the TV.');
+  if(ok){message(features?.background?.mode==='motion'?'Motion background restored.':'Background not confirmed. Reconnect to check the TV.');$('background-choose').focus();}
 });
 window.addEventListener('pagehide',()=>{if(!photoUploading){clearPhoto();renderBackground();}});
 

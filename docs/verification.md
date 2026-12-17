@@ -179,6 +179,10 @@ identity, explicit Set only, cancel, replacement, motion restore, unavailable
 permission, older APK, offline/uncertain upload results and serialized requests.
 This does not establish iPhone Safari/HEIC behavior or actual TV file access.
 
+Independent security review found no blocking upload or recovery issue. A
+focused independent UX review found a keyboard-focus loss after successful
+upload; focus now returns to Choose photo after photo/motion completion.
+
 Still required: install the stable-signed candidate with ADB temporarily
 available, grant storage access, prove actual Home and screensaver photo
 replacement/refresh, preserve the foreground app, restore cinematic motion,
