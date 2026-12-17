@@ -16,9 +16,9 @@ public final class RemoteService extends Service {
     static volatile String state="Starting…";
     @Override public void onCreate(){
         super.onCreate();instance=this;
-        if(Build.VERSION.SDK_INT>=26)((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("remote","Norse Remote",NotificationManager.IMPORTANCE_LOW));
+        if(Build.VERSION.SDK_INT>=26)((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("remote","Raven Remote",NotificationManager.IMPORTANCE_LOW));
         Notification.Builder notice=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"remote"):new Notification.Builder(this);
-        notice.setContentTitle("Norse Remote").setContentText("Phone remote available on your home network").setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true);
+        notice.setContentTitle("Raven Remote").setContentText("Phone remote available on your home network").setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true);
         startForeground(1,notice.build());
         new Thread(()->{
             try{

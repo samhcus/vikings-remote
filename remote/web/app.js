@@ -3,12 +3,12 @@ const $=id=>document.getElementById(id);
 let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=false, cooldown=0;
 let pairingOpen=false, features=null, serverOffset=0, selectedTab='remote', mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
-let mode='buttons', requestTail=Promise.resolve();
+let mode='touchpad', requestTail=Promise.resolve();
 let rapidQueue=[], rapidRunning=false, rapidBusy=false;
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
 function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
 function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
-try{if(localStorage.getItem('vikings-navigation')==='touchpad')mode='touchpad';}catch{}
+try{const savedMode=localStorage.getItem('vikings-navigation');if(savedMode==='buttons'||savedMode==='touchpad')mode=savedMode;}catch{}
 const controlButtons=()=>document.querySelectorAll('#controls button,#controls input,#evening button,#evening input');
 function message(text=''){$('message').textContent=text;}
 function canAct(){return paired&&reachable&&!busy;}

@@ -73,7 +73,7 @@ public final class TVFeatures implements LocalServer.Gateway {
         }else if(route.equals("/api/wake")){
             if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()){
                 WakeActivity.wake(context);
-                for(int i=0;i<30&&!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive();i++)Thread.sleep(50);
+                for(int i=0;i<100&&!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive();i++)Thread.sleep(50);
                 if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive())throw new LocalServer.Problem(409,"Use the physical remote to wake this TV");
             }
         }
