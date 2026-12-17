@@ -14,6 +14,7 @@ public final class FireTV implements LocalServer.Gateway {
     private final SharedPreferences prefs;
     private final SSLSocketFactory tls;
     private volatile String observedCertificate="";
+    private volatile String observedPublicKey="";
     private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","volume_up","volume_down","mute","backspace"));
     private static final Set<String> APPS=new HashSet<>(Arrays.asList("com.stremio.one","app.smarttube.fdroid","io.github.jqssun.airplay","com.ionitech.airscreen","tv.dumbtv.home"));
     public FireTV(SharedPreferences prefs)throws Exception{
@@ -23,9 +24,14 @@ public final class FireTV implements LocalServer.Gateway {
             public void checkClientTrusted(X509Certificate[] chain,String type)throws CertificateException{throw new CertificateException("Not a server");}
             public void checkServerTrusted(X509Certificate[] chain,String type)throws CertificateException{
                 try{if(chain.length==0)throw new CertificateException("Missing TV certificate");
-                    String fingerprint=hex(MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded()));String pinned=prefs.getString("tv_certificate","");
-                    if(!pinned.isEmpty()&&!pinned.equals(fingerprint)){android.util.Log.w("VikingsRemote","Native certificate pin mismatch");throw new CertificateException("TV certificate changed; reset pairing on TV");}
-                    observedCertificate=fingerprint;
+                    String fingerprint=hex(MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded()));
+                    String publicKey=hex(MessageDigest.getInstance("SHA-256").digest(chain[0].getPublicKey().getEncoded()));
+                    String pinned=prefs.getString("tv_public_key","");
+                    if((pinned.isEmpty()&&!prefs.getString("tv_token","").isEmpty())||(!pinned.isEmpty()&&!pinned.equals(publicKey))){
+                        android.util.Log.w("VikingsRemote","Native TLS identity mismatch");
+                        throw new CertificateException("TV identity changed; reset pairing on TV");
+                    }
+                    observedCertificate=fingerprint;observedPublicKey=publicKey;
                 }catch(GeneralSecurityException e){throw new CertificateException(e);}
             }
         }},new SecureRandom());tls=context.getSocketFactory();
@@ -70,7 +76,7 @@ public final class FireTV implements LocalServer.Gateway {
         String token=new JSONObject(text).optString("description","");
         if(token.isEmpty()||token.length()>4096||token.equalsIgnoreCase("ok")||token.equalsIgnoreCase("failed")||!token.matches("[!-~]+"))return false;
         if(observedCertificate.isEmpty())throw new IOException("No TV certificate");
-        prefs.edit().putString("tv_token",token).putString("tv_certificate",observedCertificate).apply();return true;
+        prefs.edit().putString("tv_token",token).putString("tv_certificate",observedCertificate).putString("tv_public_key",observedPublicKey).apply();return true;
     }
     public String control(String route,String body)throws Exception{
         JSONObject input;

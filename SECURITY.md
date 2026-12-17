@@ -11,7 +11,7 @@ sniffing or changing plain HTTP. Use WPA2/WPA3 on a trusted router. Never expose
 port8765 through a router, cloud tunnel, VPS proxy or public Internet.
 
 The native API uses fixed loopback HTTPS, does not follow redirects, and pins
-its self-signed certificate after an on-screen PIN succeeds. A TV certificate
+its self-signed certificate’s public key after an on-screen PIN succeeds. A TV public-key
 change requires explicit physical reset in the TV app, not automatic acceptance.
 The public X-Api-Key protocol constant is not a personal credential.
 

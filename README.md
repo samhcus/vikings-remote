@@ -54,13 +54,13 @@ secrets. CI actions are pinned; workflow permissions are read-only.
 ```mermaid
 flowchart LR
   Safari[iPhone Safari] -->|Home LAN HTTP / paired browser cookie| Companion[TV companion :8765]
-  Companion -->|Loopback TLS / pinned certificate / native token| FireTV[Fire TV remote API :8080]
+  Companion -->|Loopback TLS / pinned public key / native token| FireTV[Fire TV remote API :8080]
 ```
 
 - Only private/loopback client addresses are accepted. Raw-IP Host and exact
   Origin checks, JSON-only POSTs and no CORS block cross-site/rebinding requests.
 - A physical TV PIN grants an opaque browser session. Only its hash is stored;
-  the native TV token and certificate pin stay in Android-private storage.
+  the native TV token and public-key pin stay in Android-private storage.
 - Bounded workers, request sizes and timeouts; pairing rate limit; fixed
   loopback destinations; explicit command/app allowlists. No shell or file API.
 - Plain HTTP on trusted home Wi-Fi is an explicit limitation: it is not encrypted
