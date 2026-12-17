@@ -64,7 +64,11 @@ public final class TVFeatures implements LocalServer.Gateway {
             Intent video=new Intent(Intent.ACTION_VIEW,Uri.parse(link)).setPackage("app.smarttube.fdroid").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try{context.startActivity(video);}catch(ActivityNotFoundException e){throw new LocalServer.Problem(409,"This SmartTube build cannot open video links");}
         }else if(route.equals("/api/wake")){
-            if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive())tv.control("/api/key","{\"key\":\"power\"}");
+            if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()){
+                context.startActivity(new Intent(context,WakeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                for(int i=0;i<30&&!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive();i++)Thread.sleep(50);
+                if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive())throw new LocalServer.Problem(409,"Use the physical remote to wake this TV");
+            }
         }
         return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
     }
