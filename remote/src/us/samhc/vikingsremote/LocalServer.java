@@ -14,6 +14,7 @@ public final class LocalServer implements Closeable {
         void startPairing() throws Exception;
         boolean verifyPin(String body) throws Exception;
         String control(String route,String body) throws Exception;
+        default String features(){return "{}";}
     }
     public static final class Problem extends Exception {
         public final int status; public Problem(int status,String message){super(message);this.status=status;}
@@ -65,8 +66,9 @@ public final class LocalServer implements Closeable {
             String host=headers.get("host");String expected=s.getLocalAddress().getHostAddress()+":"+port();
             if(!expected.equals(host))throw new Problem(403,"Open the address shown on your TV");
             if(headers.containsKey("transfer-encoding"))throw new Problem(400,"Unsupported request framing");
-            if(first[0].equals("GET")&&assets.containsKey(first[1])){
-                byte[] data=assets.get(first[1]);String type=first[1].endsWith(".css")?"text/css":first[1].endsWith(".js")?"text/javascript":first[1].endsWith(".svg")?"image/svg+xml":first[1].endsWith(".png")?"image/png":first[1].endsWith(".webmanifest")?"application/manifest+json":"text/html";
+            String assetPath=first[1].split("\\?",2)[0];
+            if(first[0].equals("GET")&&assets.containsKey(assetPath)){
+                byte[] data=assets.get(assetPath);String type=assetPath.endsWith(".css")?"text/css":assetPath.endsWith(".js")?"text/javascript":assetPath.endsWith(".svg")?"image/svg+xml":assetPath.endsWith(".png")?"image/png":assetPath.endsWith(".webmanifest")?"application/manifest+json":"text/html";
                 respond(s,200,type,data,null);return;
             }
             if(!first[0].equals("POST")||!first[1].startsWith("/api/"))throw new Problem(404,"Not found");
@@ -78,7 +80,7 @@ public final class LocalServer implements Closeable {
             String body=new String(bytes,StandardCharsets.UTF_8);String route=first[1];
             synchronized(access){
             if(!running||acceptedGeneration!=generation)throw new Problem(401,"Pairing was reset. Reload the remote.");String token=cookie(headers.get("cookie"));boolean valid=sessions.valid(token);
-            if(route.equals("/api/status")){respond(s,200,"application/json","{\"paired\":"+(valid&&tv.paired())+",\"reachable\":"+tv.reachable()+"}",null);return;}
+            if(route.equals("/api/status")){respond(s,200,"application/json","{\"paired\":"+(valid&&tv.paired())+",\"reachable\":"+tv.reachable()+(valid&&tv.paired()?",\"features\":"+tv.features():"")+"}",null);return;}
             if(route.equals("/api/pair/start")){pairingLimit();tv.startPairing();respond(s,200,"application/json","{\"ok\":true}",null);return;}
             if(route.equals("/api/pair/verify")){
                 pairingLimit();if(!tv.verifyPin(body))throw new Problem(400,"That code was not accepted. Show a new code and try again.");
@@ -86,7 +88,7 @@ public final class LocalServer implements Closeable {
             if(!valid)throw new Problem(401,"Pair this phone with your TV first");
             if(route.equals("/api/forget")){sessions.forget(token);respond(s,200,"application/json","{\"ok\":true}","vr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");return;}
             if(!tv.paired())throw new Problem(401,"Pair this phone with your TV again");
-            if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text").contains(route))throw new Problem(404,"Not found");
+            if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text","/api/ambient","/api/night","/api/timer","/api/youtube","/api/wake").contains(route))throw new Problem(404,"Not found");
             respond(s,200,"application/json",tv.control(route,body),null);
             }
         }catch(Exception e){try{if(!socket.isClosed())respond(socket,e instanceof Problem?((Problem)e).status:503,"application/json","{\"error\":\""+safe(e instanceof Problem?e.getMessage():"TV is not reachable. Turn it on and try again.")+"\"}",null);}catch(Exception ignored){}}finally{sockets.remove(socket);try{socket.close();}catch(Exception ignored){}}

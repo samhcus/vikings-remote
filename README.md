@@ -1,4 +1,6 @@
-# Vikings Remote
+<img src="remote/web/icon.svg" width="64" alt="Raven Remote">
+
+# Raven Remote
 
 A free, open-source iPhone remote for a Fire TV. A small Android companion runs
 on the TV and serves the remote to Safari on your home Wi-Fi. No laptop, VPS,
@@ -7,6 +9,7 @@ for everyday control.
 
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and shortcuts for Stremio, SmartTube, AirPlay and the TV home.
+The app library is also available directly from the phone.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
@@ -14,10 +17,37 @@ It uses the TV's native PIN-paired remote API rather than developer input contro
 
 *Phone interface shown with demo connection state.*
 
+## TV controls
+
+Version 0.2 adds TV controls without a new server:
+
+- **Art mode:** silent, looping local artwork behind a large clock.
+  Opening it requests playback pause; Back, OK or a direction returns home.
+- **App library:** open installed apps, browse the existing Flicky app store, and
+  hold OK or press Menu for app details or Android-confirmed removal. System
+  apps and the launcher are excluded from the library.
+- **Power:** put the TV in standby and wake it while its network remains available.
+  It cannot turn on an unplugged TV or reach a TV that shuts off Wi-Fi.
+- **Quiet mode:** caps media volume at 12% without raising an already quiet TV.
+  Turning it off restores the saved previous level. It is a volume limit, not
+  audio compression or normalization.
+- **Sleep timer:** a real TV-owned 15/30/60/90-minute deadline, replaceable and
+  cancellable from the phone. It requests pause and sleep when due; future
+  deadlines survive restarts, expired deadlines do not put a newly booted TV to sleep.
+- **YouTube handoff:** paste a YouTube video link and open it in the existing
+  SmartTube app. Tracking/redirect parameters are discarded; arbitrary websites
+  are never fetched or proxied by the companion.
+- **Faster navigation:** Buttons/Touchpad modes, intentional rapid taps without double-tap magnification, and a shortcut to the existing
+  Windows/Chrome Cast receiver.
+
+<img src="docs/evening.png" width="280" alt="More controls shown with demo state">
+
+*Phone interface shown with demo state. See verification for device-specific checks.*
+
 ## Use it
 
 1. Get the APK from [Releases](https://github.com/samhcus/vikings-remote/releases), or build it yourself. Sideload it
-   onto the TV and open **Vikings Remote**. Installing is separate from pairing.
+   onto the TV and open **Apps → Remote settings**. Installing is separate from pairing.
 2. Open the address shown on the TV in Safari, on the same home Wi-Fi.
 3. Tap **Show TV code**. Enter the four digits shown by Fire TV.
 4. In Safari, choose **Share → Add to Home Screen**.
@@ -36,6 +66,18 @@ Volume, typing and wake behavior depend on the TV/app. A fully powered-off TV
 cannot run this server; use the physical remote if standby disconnects Wi-Fi.
 The native API may not support every control on older firmware. Force-stopping
 the companion stops its server; open Vikings Remote on the TV to start it again.
+
+## Custom artwork
+
+The companion reads optional `background.mp4` and `background.jpg` from its
+Android external files folder. The JPEG appears while video prepares and is
+used for reduced motion. Video loops silently and its decoder is released
+when leaving art mode. No artwork is fetched from the Internet by the app.
+The bundled Norse picture remains a fallback for installations without local art.
+
+Third-party show/game artwork is not included or relicensed in this repository.
+Use artwork you are entitled to display. Launcher backgrounds are configured
+separately; the companion does not silently replace your launcher.
 
 ## Build
 

@@ -7,8 +7,9 @@ cd "$(dirname "$0")"
 SDK_PLATFORM="$ANDROID_HOME/platforms/android-34/android.jar"
 SDK_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
 mkdir -p build/classes build/dex build/test
-javac -source 8 -target 8 -d build/test src/us/samhc/vikingsremote/Sessions.java src/us/samhc/vikingsremote/LocalServer.java tests/CoreTest.java
+javac -source 8 -target 8 -d build/test src/us/samhc/vikingsremote/Sessions.java src/us/samhc/vikingsremote/LocalServer.java src/us/samhc/vikingsremote/EveningRules.java src/us/samhc/vikingsremote/VideoLinks.java src/us/samhc/vikingsremote/TimerGuard.java tests/CoreTest.java tests/EveningTest.java
 java -cp build/test us.samhc.vikingsremote.CoreTest
+java -cp build/test us.samhc.vikingsremote.EveningTest
 "$SDK_TOOLS/aapt" package -f -M AndroidManifest.xml -S res -A web -I "$SDK_PLATFORM" -F build/resources.apk
 javac -source 8 -target 8 -classpath "$SDK_PLATFORM" -d build/classes src/us/samhc/vikingsremote/*.java
 mapfile -t REMOTE_CLASSES < <(find build/classes -name '*.class' -type f)
@@ -18,4 +19,4 @@ zip -q -j build/unsigned.apk build/dex/classes.dex
 "$SDK_TOOLS/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
 "$SDK_TOOLS/apksigner" sign --ks "$REMOTE_KEYSTORE" --ks-type PKCS12 --ks-pass env:REMOTE_KEYSTORE_PASS --key-pass env:REMOTE_KEYSTORE_PASS --out build/vikings-remote.apk build/aligned.apk
 "$SDK_TOOLS/apksigner" verify --verbose build/vikings-remote.apk
-sha256sum build/vikings-remote.apk > build/vikings-remote.apk.sha256
+(cd build && sha256sum vikings-remote.apk > vikings-remote.apk.sha256)

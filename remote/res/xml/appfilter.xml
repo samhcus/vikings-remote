@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item component="ComponentInfo{com.stremio.one/com.stremio.one.MainActivity}" drawable="tv_stremio" />
+  <item component="ComponentInfo{app.smarttube.fdroid/app.smarttube.fdroid.MainActivity}" drawable="tv_youtube" />
+  <item component="ComponentInfo{io.github.jqssun.airplay/io.github.jqssun.airplay.MainActivity}" drawable="tv_airplay" />
+  <item component="ComponentInfo{com.ionitech.airscreen/com.ionitech.airscreen.MainActivity}" drawable="tv_cast" />
+  <item component="ComponentInfo{us.samhc.vikingsremote/us.samhc.vikingsremote.LibraryActivity}" drawable="tv_library" />
+</resources>

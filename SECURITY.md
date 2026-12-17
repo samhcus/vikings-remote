@@ -27,3 +27,16 @@ must use the same identity. User builds should generate their own signing key.
 Actual model compatibility, volume, native keyboard handling, standby wake,
 phone home-screen behavior and restart survival need hardware verification;
 unit tests alone do not establish those behaviors.
+
+Evening actions use the same paired-session and origin checks. The sleep alarm
+receiver and ambient activity are not exported. Timer durations are bounded;
+a one-minute duration is supported by the authenticated API for quick checks,
+while the phone offers the normal 15/30/60/90-minute choices. Reset and cancel
+actions do not require a public shell endpoint. The two additional normal
+Android permissions are MODIFY_AUDIO_SETTINGS (quiet volume) and WAKE_LOCK
+(a maximum15-second partial lock while the sleep alarm completes). There is no
+continuous wake lock or notification-reading permission.
+
+YouTube handoff extracts an11-character video ID from exact YouTube domains and
+opens a canonical HTTPS URL explicitly in SmartTube. It does not fetch the
+provided URL, follow redirects, accept intent URLs or expose a generic proxy.

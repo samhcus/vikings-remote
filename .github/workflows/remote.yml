@@ -23,8 +23,9 @@ jobs:
       - name: Compile and test bounded HTTP/session core
         run: |
           mkdir -p remote/build/test
-          javac -source 8 -target 8 -d remote/build/test remote/src/us/samhc/vikingsremote/Sessions.java remote/src/us/samhc/vikingsremote/LocalServer.java remote/tests/CoreTest.java
+          javac -source 8 -target 8 -d remote/build/test remote/src/us/samhc/vikingsremote/Sessions.java remote/src/us/samhc/vikingsremote/LocalServer.java remote/src/us/samhc/vikingsremote/EveningRules.java remote/src/us/samhc/vikingsremote/VideoLinks.java remote/src/us/samhc/vikingsremote/TimerGuard.java remote/tests/CoreTest.java remote/tests/EveningTest.java
           java -cp remote/build/test us.samhc.vikingsremote.CoreTest
+          java -cp remote/build/test us.samhc.vikingsremote.EveningTest
       - name: Prepare Android tools
         run: '"${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null'
       - name: Build signed companion

@@ -16,7 +16,7 @@ public final class FireTV implements LocalServer.Gateway {
     private final SSLSocketFactory tls;
     private volatile String observedCertificate="";
     private volatile String observedPublicKey="";
-    private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","volume_up","volume_down","mute","backspace"));
+    private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","power","volume_up","volume_down","mute","backspace"));
     private static final Set<String> APPS=new HashSet<>(Arrays.asList("com.stremio.one","app.smarttube.fdroid","io.github.jqssun.airplay","com.ionitech.airscreen","tv.dumbtv.home"));
     public FireTV(SharedPreferences prefs,boolean themedHome)throws Exception{
         this.prefs=prefs;this.themedHome=themedHome;SSLContext context=SSLContext.getInstance("TLS");
@@ -38,7 +38,8 @@ public final class FireTV implements LocalServer.Gateway {
         }},new SecureRandom());tls=context.getSocketFactory();
     }
     private static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.US,"%02x",b&255));return s.toString();}
-    private boolean listening(int port){try(Socket s=new Socket()){s.connect(new InetSocketAddress("127.0.0.1",port),700);return true;}catch(IOException e){return false;}}
+    private boolean listening(int port){return listening(port,700);}
+    private boolean listening(int port,int timeout){try(Socket s=new Socket()){s.connect(new InetSocketAddress("127.0.0.1",port),timeout);return true;}catch(IOException e){return false;}}
     public boolean reachable(){return listening(8080)||listening(8009);}
     public boolean paired(){return !prefs.getString("tv_token","").isEmpty();}
     private synchronized String request(String method,String path,JSONObject body,boolean auth)throws Exception{
@@ -67,9 +68,19 @@ public final class FireTV implements LocalServer.Gateway {
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(700);c.setReadTimeout(700);c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(0);c.getOutputStream().close();c.getResponseCode();c.disconnect();
         }catch(IOException ignored){}
     }
+    private void ensureService()throws Exception{
+        if(listening(8080))return;
+        wakeService();
+        long until=System.nanoTime()+2500000000L;
+        while(System.nanoTime()<until){
+            if(listening(8080,100)){Thread.sleep(100);return;}
+            Thread.sleep(100);
+        }
+        throw new IOException("Native service did not start");
+    }
     public void startPairing()throws Exception{
-        if(!listening(8080)){wakeService();Thread.sleep(1000);}
-        request("POST","/v1/FireTV/pin/display",new JSONObject().put("friendlyName","Vikings Remote"),false);
+        ensureService();
+        request("POST","/v1/FireTV/pin/display",new JSONObject().put("friendlyName","Raven Remote"),false);
     }
     public boolean verifyPin(String body)throws Exception{
         String pin=new JSONObject(body).optString("pin","");if(!pin.matches("[0-9]{4}"))throw new LocalServer.Problem(400,"Enter the four digits shown on your TV");
@@ -93,7 +104,7 @@ public final class FireTV implements LocalServer.Gateway {
         }else if(route.equals("/api/text")){
             String text=input.optString("text","");if(text.length()>500)throw new LocalServer.Problem(400,"Send up to 500 characters");path="/v1/FireTV/keyboard";payload=new JSONObject().put("text",text);
         }else throw new LocalServer.Problem(404,"Unknown action");
-        if(!listening(8080)){wakeService();Thread.sleep(1000);}
+        ensureService();
         request("POST",path,payload,true);return "{\"ok\":true}";
     }
 }
