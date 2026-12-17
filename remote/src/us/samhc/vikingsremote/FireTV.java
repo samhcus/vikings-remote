@@ -69,7 +69,7 @@ public final class FireTV implements LocalServer.Gateway {
     }
     public void startPairing()throws Exception{
         if(!listening(8080)){wakeService();Thread.sleep(1000);}
-        request("POST","/v1/FireTV/pin/display",new JSONObject().put("friendlyName","Vikings Remote"),false);
+        request("POST","/v1/FireTV/pin/display",new JSONObject().put("friendlyName","Norse Remote"),false);
     }
     public boolean verifyPin(String body)throws Exception{
         String pin=new JSONObject(body).optString("pin","");if(!pin.matches("[0-9]{4}"))throw new LocalServer.Problem(400,"Enter the four digits shown on your TV");

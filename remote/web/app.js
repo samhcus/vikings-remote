@@ -25,7 +25,7 @@ function renderTimer(){
   if(active)$('timer-reading').textContent=countdown();
   document.querySelectorAll('[data-minutes]').forEach(b=>b.setAttribute('aria-pressed',String(!!(active&&timerSelection&&timerSelection.deadline===features.sleepAt&&timerSelection.minutes===Number(b.dataset.minutes)))));
   const parts=[];
-  if(features&&features.night)parts.push('Quiet mode');
+  if(features&&features.night)parts.push('Quiet');
   if(active){const value=countdown();parts.push(/^\d/.test(value)?'Sleep in '+value:value);}
   if(parts.length&&!reachable)parts.push('Last checked');
   $('active-summary').textContent=parts.join(' · ');
@@ -69,12 +69,13 @@ function renderFeatures(){
   if(!supported&&selectedTab==='evening')selectedTab='remote';
   renderPanels();
   if(!supported){renderTimer();return;}
-  $('ambient-toggle').textContent=features.ambient?'Return to TV':'Show artwork';
+  $('ambient-toggle').textContent=features.ambient?'On':'Off';
   $('ambient-toggle').setAttribute('aria-pressed',String(features.ambient));
   $('night-toggle').setAttribute('aria-pressed',String(features.night));
-  $('night-toggle').textContent=features.night?'Restore previous volume':'Enable quiet mode';
+  $('night-toggle').textContent=features.night?'On':'Off';
   const volume=features.volume===null?'Volume unavailable':(features.muted?'Muted · ':'Volume ')+Math.round(features.volume)+'%';
-  $('volume-reading').textContent=reachable?volume:'Last checked: '+volume;
+  const restore=features.night&&features.nightRestoreVolume!==null?' · Restore '+Math.round(features.nightRestoreVolume)+'%':'';
+  $('volume-reading').textContent=(reachable?volume:'Last checked: '+volume)+restore;
   $('volume-reading').classList.toggle('stale-reading',!reachable);
   $('quiet-detail').textContent=features.night&&features.nightRestoreVolume!==null
     ?'Turning quiet mode off restores '+Math.round(features.nightRestoreVolume)+'% volume.'
@@ -84,7 +85,7 @@ function renderFeatures(){
   renderTimer();
 }
 function state(){
-  $('status-text').textContent=reachable?(paired?'Paired · TV reachable':'Ready to pair'):'TV isn’t reachable';
+  $('status-text').textContent=reachable?(paired?'Connected':'Pair TV'):'TV offline';
   $('status').classList.toggle('ready',reachable&&paired);
   $('pairing').hidden=paired;
   controlButtons().forEach(b=>{
