@@ -10,7 +10,7 @@ mkdir -p build/classes build/dex build/test
 javac -source 8 -target 8 -d build/test src/us/samhc/vikingsremote/Sessions.java src/us/samhc/vikingsremote/LocalServer.java tests/CoreTest.java
 java -cp build/test us.samhc.vikingsremote.CoreTest
 "$SDK_TOOLS/aapt" package -f -M AndroidManifest.xml -S res -A web -I "$SDK_PLATFORM" -F build/resources.apk
-javac -source 8 -target 8 -bootclasspath "$SDK_PLATFORM" -d build/classes src/us/samhc/vikingsremote/*.java
+javac -source 8 -target 8 -classpath "$SDK_PLATFORM" -d build/classes src/us/samhc/vikingsremote/*.java
 mapfile -t REMOTE_CLASSES < <(find build/classes -name '*.class' -type f)
 "$SDK_TOOLS/d8" --min-api 25 --lib "$SDK_PLATFORM" --output build/dex "${REMOTE_CLASSES[@]}"
 cp build/resources.apk build/unsigned.apk

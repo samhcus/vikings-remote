@@ -26,7 +26,8 @@ public final class SetupActivity extends Activity {
         column.addView(label("Tap Show TV code, then enter the four digits displayed on this TV.\nIn Safari: Share → Add to Home Screen.",20,Color.LTGRAY));
         status=label(RemoteService.state,17,Color.LTGRAY);column.addView(status);
         Button reset=new Button(this);reset.setText("Forget all paired phones");reset.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Forget all phones?").setMessage("Every phone will need to pair again. This also resets trust in the TV’s local certificate.").setNegativeButton("Cancel",null).setPositiveButton("Forget phones",(d,w)->{
-            RemoteService.forgetPhones();
+            status.setText("Forgetting paired phones…");
+            new Thread(()->{RemoteService.forgetPhones();runOnUiThread(()->status.setText("All phones forgotten. Pair again from Safari."));},"reset-pairing").start();
         }).show());column.addView(reset);
         ScrollView scroll=new ScrollView(this);scroll.addView(column);setContentView(scroll);
     }
