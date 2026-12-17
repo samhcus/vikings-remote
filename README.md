@@ -12,7 +12,7 @@ phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
 app settings and Android-confirmed uninstall. Settings opens from the top-right
 header button. Navigation sits at the bottom of Remote by default for thumb access.
-The middle media panel combines Now Playing, Channels, playback and volume.
+Channels sits alongside the playback controls, with volume below.
 Settings contains the Background picker, app management, Screensaver, Quiet mode,
 Timer, navigation mode and connection help. Use Settings → Edit layout to
 rearrange Navigation, Playback and Volume. Group labels do not enter editing.
@@ -159,13 +159,11 @@ attacks and does not alter your streaming backend or website services.
 MIT licensed. Protocol reference and license acknowledgment: [remote/NOTICE](remote/NOTICE).
 
 
-## Live channel picker and Now Playing
+## Live channel picker
 
 On Remote, **Channels** opens Kodi's guide in a sheet. Choose a named channel
 with the phone's native select control, read current/next programme details and
-press **Watch** to tune. Merely selecting a name does not start playback. The
-compact Now Playing area reflects Kodi's reported player, including paused state;
-it does not claim to monitor Stremio or YouTube. Idle polling never launches Kodi.
+press **Watch** to tune. Merely selecting a name does not start playback. The remote has no Now Playing panel or background playback-status polling.
 Opening Channels may start Kodi to load its guide. A tune request can take time
 to resolve or fail if a source is unavailable.
 

@@ -8,7 +8,7 @@ let rapidQueue=[], rapidRunning=false, rapidBusy=false;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
 let settingsOpen=false, editing=false;
-let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null, nowPlayingLoading=false;
+let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null;
 const defaultGroupOrder=['playback','volume','navigation'];
 const mediaPanel=document.createElement('section');mediaPanel.id='media-panel';mediaPanel.setAttribute('aria-label','Media controls');
 let groupOrder=[...defaultGroupOrder];
@@ -149,11 +149,11 @@ async function performRequest(route,data){
     if(!response.ok){
       if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
-      if(response.status===503&&!['channels','channel','now-playing'].includes(route)){reachable=false;state();}
+      if(response.status===503&&!['channels','channel'].includes(route)){reachable=false;state();}
       const error=new Error(result.error||'The TV could not complete that action.');error.status=response.status;throw error;
     }
     return result;
-  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){if(!['channels','channel','now-playing'].includes(route)){reachable=false;state();}throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
+  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){if(!['channels','channel'].includes(route)){reachable=false;state();}throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
   finally{clearTimeout(timer);}
 }
 function startCooldown(seconds){
@@ -168,7 +168,7 @@ async function check(silent=false){
   try{
     const s=await api('status');
     if(version!==mutationVersion||busy)return;
-    paired=s.paired===true;reachable=s.reachable===true;applyFeatures(s.features);state();refreshNowPlaying();
+    paired=s.paired===true;reachable=s.reachable===true;applyFeatures(s.features);state();
     if(!silent){if(!reachable)message('Turn on the TV. If it’s asleep off Wi-Fi, use its physical remote.');else message();}
   }catch(e){if(version===mutationVersion){state();message(e.message);}}
   finally{checking=false;}
@@ -528,14 +528,9 @@ function programmeTime(item){
   return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
 }
 function renderChannels(){
-  $('live-tv').hidden=!paired;
   $('channels-open').disabled=!canAct()||channelsLoading||channelTuning;
-  $('now-playing').hidden=false;
   $('channels-open').hidden=!features?.channels;
-  $('live-tv').classList.toggle('idle',!nowPlaying);
-  $('now-channel').textContent=nowPlaying?nowPlaying.channelName+(nowPlaying.playing?'':' · Paused'):'Now playing';
-  $('now-title').textContent=nowPlaying?.title||(nowPlaying?'Live TV':'Nothing playing');
-  $('now-time').textContent=programmeTime(nowPlaying);$('now-time').hidden=!$('now-time').textContent;
+  $('channels-open').closest('.playback').classList.toggle('with-channels',!!features?.channels);
   $('channels-loading').hidden=!channelsLoading&&!channelTuning;
   $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
   $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
@@ -556,15 +551,6 @@ function renderChannels(){
   }
 }
 function closeChannels(){if($('channels-sheet').open)$('channels-sheet').close();}
-async function refreshNowPlaying(){
-  if(nowPlayingLoading||document.hidden||!paired||!reachable||!features?.channels||editing||channelsLoading||channelTuning)return;
-  nowPlayingLoading=true;
-  try{
-    const result=await performRequest('now-playing',{});
-    if(paired){nowPlaying=playing(result.nowPlaying);renderChannels();}
-  }catch{/* Keep remote control independent of a temporarily unavailable Kodi. */}
-  finally{nowPlayingLoading=false;}
-}
 async function loadChannels(){
   if(!paired||!reachable||editing||channelsLoading||channelTuning)return;
   channelsLoading=true;channelFailure='';channelNotice='';renderChannels();
@@ -608,16 +594,14 @@ $('channel-watch').addEventListener('click',async()=>{
     if(nowPlaying?.channelId===selected.id){closeChannels();switchTab('remote');}
     else channelNotice='Channel requested. Playback is starting; check the TV.';
   }catch(error){channelFailure=error.message;}
-  finally{channelTuning=false;renderChannels();refreshNowPlaying();}
+  finally{channelTuning=false;renderChannels();}
 });
 function renderGroupOrder(){
   const groups=groupOrder.map(id=>document.querySelector('[data-group="'+id+'"]'));
-  const live=$('live-tv');
   if(!editing&&groupOrder[groupOrder.length-1]==='navigation'){
-    mediaPanel.replaceChildren(live,...groups.slice(0,-1));
+    mediaPanel.replaceChildren(...groups.slice(0,-1));
     $('remote-groups').replaceChildren(mediaPanel,groups[groups.length-1]);
   }else{
-    $('controls').insertBefore(live,$('layout-toolbar'));
     $('remote-groups').replaceChildren(...groups);
   }
   for(const [index,group] of groups.entries()){
@@ -662,4 +646,3 @@ for(const button of document.querySelectorAll('[data-move]'))button.addEventList
 renderGroupOrder();navigationMode(mode);check();
 setInterval(()=>{if(!document.hidden)renderTimer();},1000);
 setInterval(()=>{if(!document.hidden)check(true);},15000);
-setInterval(refreshNowPlaying,15000);
