@@ -25,7 +25,8 @@ public final class SetupActivity extends Activity {
         address=label(addresses(),32,Color.WHITE);column.addView(address);
         column.addView(label("Tap Show TV code, then enter the four digits displayed on this TV.\nIn Safari: Share → Add to Home Screen.",20,Color.LTGRAY));
         status=label(RemoteService.state,17,Color.LTGRAY);column.addView(status);
-        Button ambience=new Button(this);ambience.setText("Show artwork");ambience.setOnClickListener(v->eveningAction("/api/ambient","{\"enabled\":true}"));column.addView(ambience);
+        Button ambience=new Button(this);ambience.setText("Show screensaver");ambience.setOnClickListener(v->eveningAction("/api/ambient","{\"enabled\":true}"));column.addView(ambience);
+        Button photos=new Button(this);photos.setText("Allow photo backgrounds");photos.setOnClickListener(v->{if(Build.VERSION.SDK_INT<=28)requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.WRITE_EXTERNAL_STORAGE},41);else status.setText("Photo backgrounds require the supported Fire OS launcher setup.");});column.addView(photos);
         Button volume=new Button(this);volume.setText("Restore normal volume");volume.setOnClickListener(v->eveningAction("/api/night","{\"enabled\":false}"));column.addView(volume);
         Button timer=new Button(this);timer.setText("Cancel sleep timer");timer.setOnClickListener(v->eveningAction("/api/timer","{\"minutes\":0}"));column.addView(timer);
         Button reset=new Button(this);reset.setText("Forget all paired phones");reset.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Forget all phones?").setMessage("Every phone will need to pair again. This also resets trust in the TV’s local certificate.").setNegativeButton("Cancel",null).setPositiveButton("Forget phones",(d,w)->{

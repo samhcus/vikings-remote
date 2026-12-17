@@ -60,7 +60,7 @@ public final class AmbientActivity extends Activity {
     private void rememberPosition(){if(video!=null)video.rememberPosition();}
     private void stopMedia(){if(video!=null)video.pauseVideo();}
     private void startMedia(){
-        stopMedia();File movie=artworkFile("background.mp4"),poster=artworkFile("background.jpg");
+        stopMedia();File selected=PhotoBackgrounds.selectedPhoto(this);File movie=selected==null?artworkFile("background.mp4"):null,poster=selected==null?artworkFile("background.jpg"):selected;
         boolean local=usable(movie)||usable(poster);scene.useLocalArtwork(local);
         // RGB565 and sampled to at most the UI's 1080p surface; no decoder for a still frame.
         scene.loadPoster(poster);
@@ -149,7 +149,7 @@ public final class AmbientActivity extends Activity {
         private long lastSecond=-1;
         private String clock="",date="",timer="";
         private final Runnable frame=new Runnable(){public void run(){if(drawing){invalidate();main.postDelayed(this,1000);}}};
-        ArtClockView(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setContentDescription("Artwork and clock. Press Back or OK to return home.");setFocusable(true);}
+        ArtClockView(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setContentDescription("Screensaver and clock. Press Back or OK to return home.");setFocusable(true);}
         void useLocalArtwork(boolean local){localArtwork=local;clearImage();invalidate();}
         void clearPoster(){clearImage();invalidate();}
         void loadPoster(File poster){

@@ -5,6 +5,7 @@ let pairingOpen=false, features=null, serverOffset=0, selectedTab='remote', muta
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
 let mode='touchpad', requestTail=Promise.resolve();
 let rapidQueue=[], rapidRunning=false, rapidBusy=false;
+let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
 function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
 function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
@@ -47,6 +48,7 @@ function applyFeatures(raw){
     volume:number(raw.volume,0,100),muted:raw.muted===true,
     sleepAt:sleepAt===null?0:sleepAt,ambient:raw.ambient===true,
     youtube:raw.youtube===true,awake:raw.awake!==false,
+    background:raw.background&&raw.background.supported===true?{supported:true,canChange:raw.background.canChange===true,mode:raw.background.mode==='photo'?'photo':'motion',revision:typeof raw.background.revision==='string'?raw.background.revision:'',motionAvailable:raw.background.motionAvailable===true,reason:typeof raw.background.reason==='string'?raw.background.reason:''}:null,
   };
 }
 function renderPanels(){
@@ -68,8 +70,9 @@ function renderFeatures(){
   if(supported)$('power-tv').querySelector('span').textContent=features.awake?'Turn TV off':'Turn TV on';
   if(!supported&&selectedTab==='evening')selectedTab='remote';
   renderPanels();
+  renderBackground();
   if(!supported){renderTimer();return;}
-  $('ambient-toggle').textContent=features.ambient?'On':'Off';
+  $('ambient-toggle').textContent=features.ambient?'Close':'Show';
   $('ambient-toggle').setAttribute('aria-pressed',String(features.ambient));
   $('night-toggle').setAttribute('aria-pressed',String(features.night));
   $('night-toggle').textContent=features.night?'On':'Off';
@@ -109,18 +112,19 @@ function api(route,data={}){
   return next;
 }
 async function performRequest(route,data){
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
+  const photo=route==='background/photo';
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),photo?30000:10000);
   try{
-    const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin',redirect:'error',signal:controller.signal});
+    const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:photo?data:JSON.stringify(data),credentials:'same-origin',redirect:'error',signal:controller.signal});
     let result;try{result=await response.json();}catch{throw new Error('The TV returned an unreadable response. Try again.');}
     if(!response.ok){
-      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;state();}
+      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;clearPhoto();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
       if(response.status===503){reachable=false;state();}
       throw new Error(result.error||'The TV could not complete that action.');
     }
     return result;
-  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){reachable=false;state();throw new Error('TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
+  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){reachable=false;state();throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
   finally{clearTimeout(timer);}
 }
 function startCooldown(seconds){
@@ -147,6 +151,7 @@ async function command(route,data,button,successMessage=''){
   state();
   try{
     const result=await api(route,data);
+    if(route.startsWith('background/')&&result.features?.background?.supported!==true)throw new Error('Background not confirmed. Reconnect to check the TV.');
     if(Object.prototype.hasOwnProperty.call(result,'features'))applyFeatures(result.features);
     message(successMessage);
     if(button){button.classList.add('pressed');setTimeout(()=>button.classList.remove('pressed'),130);}
@@ -281,9 +286,123 @@ $('keyboard-toggle').addEventListener('click',()=>{const open=$('typing').hidden
 $('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
-  try{await api('forget');paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
+  try{await api('forget');clearPhoto();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
   catch(e){message(e.message);}finally{busy=false;state();}
 });
+function renderBackground(){
+  const background=features&&features.background;
+  $('background-section').hidden=!paired||!background;
+  if(!background)return;
+  $('background-mode').textContent=(reachable?'':'Last checked: ')+(background.mode==='photo'?'Photo':'Motion');
+  $('background-guidance').hidden=background.canChange;
+  $('background-guidance').textContent=background.reason||'On the TV: Apps → Remote settings → Allow photo backgrounds. Then reconnect.';
+  $('background-preview').hidden=!photoBlob;
+  $('background-choose').textContent=photoPreparing?'Preparing…':photoBlob?'Change photo':'Choose photo';
+  $('background-choose').disabled=!background.canChange||photoUploading;
+  $('background-file').disabled=!background.canChange||photoUploading;
+  $('background-set').hidden=!photoBlob;
+  $('background-set').textContent=photoUploading?'Setting…':'Set background';
+  $('background-set').disabled=!photoBlob||photoPreparing||!background.canChange||!canAct()||rapidRunning;
+  $('background-cancel').hidden=!photoBlob&&!photoPreparing;
+  $('background-cancel').disabled=photoUploading;
+  $('background-motion').hidden=!background.motionAvailable||background.mode!=='photo'||!!photoBlob||photoPreparing;
+  $('background-motion').disabled=!background.canChange||!canAct()||rapidRunning;
+}
+let photoSourceURL=null;
+function clearPhoto(){
+  photoGeneration++;photoPreparing=false;photoBlob=null;
+  if(photoURL)URL.revokeObjectURL(photoURL);
+  if(photoSourceURL)URL.revokeObjectURL(photoSourceURL);
+  photoURL=null;photoSourceURL=null;
+  $('background-image').removeAttribute('src');$('background-file').value='';
+  $('background-dimensions').textContent='';
+}
+// Inspect raster container chunks so animated files cannot become an accidental still.
+function rasterType(bytes,mime){
+  const word=(at,n)=>String.fromCharCode(...bytes.subarray(at,at+n));
+  if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(bytes.length>=8&&word(0,8)==='\x89PNG\r\n\x1a\n'){
+    for(let at=8;at+12<=bytes.length;){
+      const length=view.getUint32(at);if(length>bytes.length-at-12)throw new Error('This photo is damaged. Choose another.');
+      if(word(at+4,4)==='acTL')throw new Error('Choose a still photo, not an animated image.');
+      at+=length+12;
+    }
+    return 'image/png';
+  }
+  if(bytes.length>=12&&word(0,4)==='RIFF'&&word(8,4)==='WEBP'){
+    for(let at=12;at+8<=bytes.length;){
+      const length=view.getUint32(at+4,true);if(length>bytes.length-at-8)throw new Error('This photo is damaged. Choose another.');
+      const type=word(at,4);
+      if(type==='ANIM'||type==='ANMF'||(type==='VP8X'&&length>0&&(bytes[at+8]&2)))throw new Error('Choose a still photo, not an animated image.');
+      at+=8+length+(length%2);
+    }
+    return 'image/webp';
+  }
+  if(bytes.length>=16&&word(4,4)==='ftyp'&&['image/heic','image/heif'].includes(mime)){
+    const size=view.getUint32(0);
+    if(size<16||size>bytes.length)throw new Error('This photo is damaged. Choose another.');
+    const brands=[word(8,4)];for(let at=16;at+4<=size;at+=4)brands.push(word(at,4));
+    if(brands.some(brand=>['msf1','hevc','hevx','avis'].includes(brand)))throw new Error('Choose a still photo, not an image sequence.');
+    if(brands.some(brand=>['heic','heix','mif1'].includes(brand)))return 'image/heic';
+  }
+  throw new Error('Choose a still JPEG, PNG, WebP or HEIC photo.');
+}
+async function preparePhoto(file){
+  clearPhoto();const generation=photoGeneration;
+  $('background-error').textContent='';photoPreparing=true;renderBackground();
+  let sourceURL=null;
+  try{
+    if(!file||!file.size)throw new Error('Choose a photo.');
+    if(file.size>25*1024*1024)throw new Error('Choose a photo under 25 MB.');
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(generation!==photoGeneration)return;
+    const type=rasterType(bytes,file.type);
+    sourceURL=URL.createObjectURL(file);photoSourceURL=sourceURL;
+    const image=new Image();
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error(type==='image/heic'?'This browser cannot open HEIC. Choose a JPEG or PNG version.':'This photo could not be opened. Choose another.'));image.src=sourceURL;});
+    if(generation!==photoGeneration)return;
+    if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>100000000)throw new Error('This photo is too large to prepare on this phone.');
+    const width=Math.floor(Math.min(image.naturalWidth,image.naturalHeight*16/9,3840)/16)*16;
+    if(width<16)throw new Error('Choose a larger photo.');
+    const height=width*9/16,sourceWidth=Math.min(image.naturalWidth,image.naturalHeight*16/9),sourceHeight=sourceWidth*9/16;
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const context=canvas.getContext('2d',{alpha:false});
+    if(!context)throw new Error('Photo preparation is unavailable in this browser.');
+    context.fillStyle='#000';context.fillRect(0,0,width,height);
+    context.drawImage(image,(image.naturalWidth-sourceWidth)/2,(image.naturalHeight-sourceHeight)/2,sourceWidth,sourceHeight,0,0,width,height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));
+    canvas.width=1;canvas.height=1;
+    if(generation!==photoGeneration)return;
+    if(!blob||blob.type!=='image/jpeg')throw new Error('This browser could not prepare the photo.');
+    if(blob.size>6*1024*1024)throw new Error('Prepared photo is over 6 MB. Choose a smaller photo.');
+    photoBlob=blob;photoURL=URL.createObjectURL(blob);$('background-image').src=photoURL;
+    $('background-dimensions').textContent=width+' × '+height+' · Preview';
+  }catch(error){if(generation===photoGeneration)$('background-error').textContent=error.message;}
+  finally{
+    if(sourceURL)URL.revokeObjectURL(sourceURL);
+    if(photoSourceURL===sourceURL)photoSourceURL=null;
+    if(generation===photoGeneration){photoPreparing=false;renderBackground();}
+  }
+}
+$('background-choose').addEventListener('click',()=>{$('background-file').value='';$('background-file').click();});
+$('background-file').addEventListener('change',()=>{const file=$('background-file').files[0];if(file)preparePhoto(file);});
+$('background-cancel').addEventListener('click',()=>{clearPhoto();$('background-error').textContent='';renderBackground();$('background-choose').focus();});
+$('background-set').addEventListener('click',async()=>{
+  if(!photoBlob||photoPreparing||photoUploading||!canAct()||rapidRunning||!features?.background?.canChange)return;
+  photoUploading=true;$('background-error').textContent='';renderBackground();
+  const ok=await command('background/photo',photoBlob,$('background-set'),'Background set.');
+  photoUploading=false;
+  if(ok&&features?.background?.mode==='photo')clearPhoto();
+  else $('background-error').textContent=ok?'Background not confirmed. Reconnect to check the TV.':$('message').textContent;
+  renderBackground();
+});
+$('background-motion').addEventListener('click',async()=>{
+  const ok=await command('background/motion',{},$('background-motion'));
+  if(ok)message(features?.background?.mode==='motion'?'Motion background restored.':'Background not confirmed. Reconnect to check the TV.');
+});
+window.addEventListener('pagehide',()=>{if(!photoUploading){clearPhoto();renderBackground();}});
+
 navigationMode(mode);check();
 setInterval(()=>{if(!document.hidden)renderTimer();},1000);
 setInterval(()=>{if(!document.hidden)check(true);},15000);

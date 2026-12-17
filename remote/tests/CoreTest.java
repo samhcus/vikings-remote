@@ -7,9 +7,11 @@ import java.nio.charset.StandardCharsets;
 public final class CoreTest {
     static class Store implements Sessions.Store {Map<String,Long> data=new HashMap<>();public Map<String,Long> load(){return new HashMap<>(data);}public void save(Map<String,Long> values){data=new HashMap<>(values);}}
     static class TV implements LocalServer.Gateway {
-        boolean paired;int presses;
+        boolean paired;int presses,photos;final java.util.concurrent.CountDownLatch photoPrepared=new java.util.concurrent.CountDownLatch(1);
         public boolean reachable(){return true;}public boolean paired(){return paired;}
         public String features(){return "{\"ambientSupported\":true,\"volume\":23}";}
+        public void preparePhoto(){photoPrepared.countDown();}
+        public String photo(byte[] bytes){photos++;return "{\"ok\":true}";}
         public void startPairing(){}
         public boolean verifyPin(String body){paired=body.equals("{\"pin\":\"1234\"}");return paired;}
         public String control(String route,String body)throws Exception {if(body.contains("unknown"))throw new LocalServer.Problem(400,"Unknown button");presses++;return "{\"ok\":true}";}
@@ -65,8 +67,35 @@ public final class CoreTest {
             }
         }finally{server.close();thread.join(2000);require(!thread.isAlive(),"server accept thread terminates");}
     }
+    static Socket photoHeader(int port,String host,String origin,String cookie,int length,String type)throws Exception{
+        Socket socket=new Socket("127.0.0.1",port);socket.setSoTimeout(5000);
+        String header="POST /api/background/photo HTTP/1.1\r\nHost: "+host+"\r\nOrigin: "+origin+"\r\nContent-Type: "+type+"\r\nContent-Length: "+length+"\r\n"+(cookie==null?"":"Cookie: "+cookie+"\r\n")+"\r\n";
+        socket.getOutputStream().write(header.getBytes(StandardCharsets.US_ASCII));socket.getOutputStream().flush();return socket;
+    }
+    static String statusLine(Socket socket)throws Exception{return new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.US_ASCII)).readLine();}
+    static void photos()throws Exception{
+        Store storage=new Store();Sessions sessions=new Sessions(storage);TV tv=new TV();tv.paired=true;String cookie="vr_session="+sessions.issue();LocalServer server=new LocalServer(0,tv,sessions,new HashMap<String,byte[]>());Thread thread=new Thread(()->server.run());thread.start();
+        try{
+            int port=server.port();String host="127.0.0.1:"+port,origin="http://"+host;
+            try(Socket socket=photoHeader(port,host,origin,null,PhotoRules.MAX_BYTES,"image/jpeg")){require(statusLine(socket).contains("401"),"photo denied before waiting for anonymous body");}
+            try(Socket socket=photoHeader(port,host,"http://evil.invalid",cookie,10,"image/jpeg")){require(statusLine(socket).contains("403"),"photo foreign Origin denied");}
+            try(Socket socket=photoHeader(port,"evil.invalid",origin,cookie,10,"image/jpeg")){require(statusLine(socket).contains("403"),"photo forged Host denied");}
+            try(Socket socket=photoHeader(port,host,origin,cookie,PhotoRules.MAX_BYTES+1,"image/jpeg")){require(statusLine(socket).contains("413"),"photo oversized body denied without allocation");}
+            try(Socket socket=photoHeader(port,host,origin,cookie,10,"image/png")){require(statusLine(socket).contains("415"),"photo wrong media type denied");}
+            try(Socket held=photoHeader(port,host,origin,cookie,4,"image/jpeg")){
+                // First matching native prepare invocation proves this body reader holds the upload slot.
+                require(tv.photoPrepared.await(2,java.util.concurrent.TimeUnit.SECONDS),"photo slot acquired");require(request(port,host,origin,"/api/key","{}",cookie).startsWith("HTTP/1.1 200"),"waiting photo does not block normal commands");
+                try(Socket other=photoHeader(port,host,origin,cookie,4,"image/jpeg")){require(statusLine(other).contains("409"),"only one photo allocation/body reader at a time");}
+                server.forgetAll(()->{});String fresh="vr_session="+sessions.issue();
+                held.getOutputStream().write(new byte[]{(byte)255,(byte)216,(byte)255,(byte)217});held.getOutputStream().flush();require(statusLine(held).contains("401")&&tv.photos==0,"reset revokes a photo accepted before reset");cookie=fresh;
+            }
+            try(Socket socket=photoHeader(port,host,origin,cookie,4,"image/jpeg")){socket.getOutputStream().write(new byte[]{(byte)255,(byte)216,(byte)255,(byte)217});socket.getOutputStream().flush();require(statusLine(socket).contains("200")&&tv.photos==1,"authenticated bounded upload reaches image gateway");}
+            require(get(port,host,"/user-background.jpg").startsWith("HTTP/1.1 404"),"personal photo is never a public static asset");
+        }finally{server.close();thread.join(2000);}
+    }
     public static void main(String[] args)throws Exception{
         resetAndCloseRegression();
+        photos();
         Store store=new Store();Sessions sessions=new Sessions(store);String session=sessions.issue();require(sessions.valid(session),"issued key valid");require(!store.data.containsKey(session),"only hashes saved");require(new Sessions(store).valid(session),"restart preserves pairing");sessions.forget(session);require(!sessions.valid(session),"revocation");
         TV tv=new TV();Map<String,byte[]> assets=new HashMap<>();assets.put("/","remote".getBytes(StandardCharsets.UTF_8));assets.put("/style.css","body{}".getBytes(StandardCharsets.UTF_8));LocalServer server=new LocalServer(0,tv,sessions,assets);Thread thread=new Thread(()->server.run());thread.start();
         try{

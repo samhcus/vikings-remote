@@ -1,8 +1,12 @@
 # Vikings Remote
 
 Keep the remote free, MIT licensed and local to the TV's trusted home network.
-No accounts, ads, analytics, paid dependencies, cloud relay, shell, filesystem,
-ADB-control or arbitrary proxy endpoints. Preserve the phone layout and Norse theme.
+No accounts, ads, analytics, paid dependencies, cloud relay, shell, arbitrary filesystem,
+ADB-control or arbitrary proxy endpoints. Preserve the Apple-style phone layout
+and raven branding. The authorized photo-background upload may write only its
+fixed launcher/photo/config/selection files, with validated reencoded JPEGs,
+bounded authenticated requests and crash recovery. Never accept caller paths
+or serve personal photos as static assets.
 
 The native Fire TV API is fixed to loopback. Retain PIN pairing, public-key
 identity validation, raw-IP Host + exact Origin checks, bounded workers/requests,
