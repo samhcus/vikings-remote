@@ -7,3 +7,5 @@ remote/build/
 *.log
 node_modules/
 .playwright-cli/
+__pycache__/
+*.pyc

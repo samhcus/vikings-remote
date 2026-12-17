@@ -1,0 +1,140 @@
+[
+  {
+    "id": "ESPN.us@HD",
+    "name": "ESPN",
+    "group": "Sports",
+    "epg": "465198"
+  },
+  {
+    "id": "ESPN2.us@HD",
+    "name": "ESPN2",
+    "group": "Sports",
+    "epg": "465373"
+  },
+  {
+    "id": "ESPNU.us@HD",
+    "name": "ESPNU",
+    "group": "Sports",
+    "epg": "465108"
+  },
+  {
+    "id": "FoxSports1.us@HD",
+    "name": "FS1",
+    "group": "Sports",
+    "epg": "465291"
+  },
+  {
+    "id": "NBATV.us@SD",
+    "name": "NBA TV",
+    "group": "Sports",
+    "epg": "464912"
+  },
+  {
+    "id": "NHLNetwork.us@SD",
+    "name": "NHL Network",
+    "group": "Sports",
+    "epg": "465348"
+  },
+  {
+    "id": "CartoonNetwork.us@HDEast",
+    "name": "Cartoon Network",
+    "group": "Entertainment",
+    "epg": "465267"
+  },
+  {
+    "id": "Boomerang.us@SD",
+    "name": "Boomerang",
+    "group": "Entertainment",
+    "epg": "464755"
+  },
+  {
+    "id": "TBS.us@East",
+    "name": "TBS",
+    "group": "Entertainment",
+    "epg": "465285"
+  },
+  {
+    "id": "TNT.us@East",
+    "name": "TNT",
+    "group": "Entertainment",
+    "epg": "465114"
+  },
+  {
+    "id": "ComedyCentral.us@East",
+    "name": "Comedy Central",
+    "group": "Entertainment",
+    "epg": "464922"
+  },
+  {
+    "id": "Bravo.us@East",
+    "name": "Bravo",
+    "group": "Entertainment",
+    "epg": "464753"
+  },
+  {
+    "id": "ParamountNetwork.us@East",
+    "name": "Paramount Network",
+    "group": "Entertainment",
+    "epg": "464882"
+  },
+  {
+    "id": "SYFY.us@East",
+    "name": "SYFY",
+    "group": "Entertainment",
+    "epg": "465053"
+  },
+  {
+    "id": "DiscoveryChannel.us@East",
+    "name": "Discovery",
+    "group": "Documentary",
+    "epg": "465364"
+  },
+  {
+    "id": "InvestigationDiscovery.us@East",
+    "name": "Investigation Discovery",
+    "group": "Documentary",
+    "epg": "465294"
+  },
+  {
+    "id": "History.us@East",
+    "name": "History",
+    "group": "Documentary",
+    "epg": "465176"
+  },
+  {
+    "id": "NationalGeographic.us@East",
+    "name": "National Geographic",
+    "group": "Documentary",
+    "epg": "465089"
+  },
+  {
+    "id": "FoodNetwork.us@East",
+    "name": "Food Network",
+    "group": "Lifestyle",
+    "epg": "464984"
+  },
+  {
+    "id": "MTV.us@East",
+    "name": "MTV",
+    "group": "Entertainment",
+    "epg": "465080"
+  },
+  {
+    "id": "VH1.us@East",
+    "name": "VH1",
+    "group": "Entertainment",
+    "epg": "465206"
+  },
+  {
+    "id": "CNN.us@HD",
+    "name": "CNN",
+    "group": "News",
+    "epg": "464857"
+  },
+  {
+    "id": "TheWeatherChannel.us@SD",
+    "name": "The Weather Channel",
+    "group": "News",
+    "epg": "465272"
+  }
+]

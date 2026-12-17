@@ -15,6 +15,9 @@ and Timer. The main Remote stays focused on TV controls and typing.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
+An optional [Kodi live TV guide](kodi/README.md) is maintained separately from
+the remote. It uses direct TV playback and needs no VPS.
+
 <img src="docs/remote.png" width="320" alt="Vikings Remote phone controls, shown in demo state">
 
 *Phone interface shown with demo connection state.*
