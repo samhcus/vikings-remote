@@ -64,6 +64,8 @@ function switchTab(tab,focus=false){
 function renderFeatures(){
   const supported=!!features;
   $('view-tabs').hidden=!paired||!supported;
+  $('power-tv').hidden=!supported;
+  if(supported)$('power-tv').querySelector('span').textContent=features.awake?'Turn TV off':'Turn TV on';
   if(!supported&&selectedTab==='evening')selectedTab='remote';
   renderPanels();
   if(!supported){renderTimer();return;}
@@ -151,7 +153,7 @@ async function command(route,data,button,successMessage=''){
   }catch(e){held=false;stopHold();cancelGesture();clearRapid();message(e.message);return false;}
   finally{
     busy=false;rapidBusy=false;if(button)button.classList.remove('operation-pending');state();
-    if((route==='key'&&['volume_up','volume_down','mute'].includes(data.key))||['ambient','app','wake'].includes(route)){
+    if((route==='key'&&['volume_up','volume_down','mute','sleep'].includes(data.key))||['ambient','app','wake'].includes(route)){
       clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>check(true),route==='wake'?900:250);
     }
   }
@@ -257,6 +259,7 @@ $('youtube-form').addEventListener('submit',async e=>{
   if(!ok)$('youtube-error').textContent=$('message').textContent;
 });
 $('youtube-url').addEventListener('input',()=>{$('youtube-error').textContent='';$('youtube-url').removeAttribute('aria-invalid');});
+$('power-tv').addEventListener('click',()=>features&&command(features.awake?'key':'wake',features.awake?{key:'sleep'}:{},$('power-tv'),features.awake?'TV entering standby.':'TV waking up.'));
 $('wake-tv').addEventListener('click',()=>command('wake',{},$('wake-tv'),'Wake request sent to the TV.'));
 document.addEventListener('visibilitychange',()=>{held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
 window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
