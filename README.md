@@ -11,8 +11,9 @@ The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
 app settings and Android-confirmed uninstall. Settings opens from the top-right
-header button. Navigation sits at the bottom of Remote by default for thumb access.
-Channels sits alongside the playback controls, with volume below.
+header button. A compact navigation pad and three matching four-button rows sit
+together at the bottom for thumb access: Back/Home/Menu/Keyboard,
+Rewind/Pause/Play/Fast-forward, then Volume down/Volume up/Mute/Channels.
 Settings contains the Background picker, app management, Screensaver, Quiet mode,
 Timer, navigation mode and connection help. Use Settings → Edit layout to
 rearrange Navigation, Playback and Volume. Group labels do not enter editing.

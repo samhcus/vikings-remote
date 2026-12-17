@@ -9,18 +9,13 @@ let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, phot
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
 let settingsOpen=false, editing=false;
 let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null;
-const defaultGroupOrder=['playback','volume','navigation'];
-const mediaPanel=document.createElement('section');mediaPanel.id='media-panel';mediaPanel.setAttribute('aria-label','Media controls');
+const defaultGroupOrder=['navigation','playback','volume'];
 let groupOrder=[...defaultGroupOrder];
 const validOrder=saved=>saved&&Array.isArray(saved.order)&&saved.order.length===3&&new Set(saved.order).size===3&&saved.order.every(id=>defaultGroupOrder.includes(id));
 try{
-  const saved=JSON.parse(localStorage.getItem('raven-layout-v2'));
-  if(saved?.version===2&&validOrder(saved))groupOrder=saved.order;
-  else {
-    const previous=JSON.parse(localStorage.getItem('raven-layout-v1'));
-    if(previous?.version===1&&validOrder(previous))groupOrder=[...previous.order.filter(id=>id!=='navigation'),'navigation'];
-    localStorage.setItem('raven-layout-v2',JSON.stringify({version:2,order:groupOrder}));
-  }
+  const saved=JSON.parse(localStorage.getItem('raven-layout-v3'));
+  if(saved?.version===3&&validOrder(saved))groupOrder=saved.order;
+  else localStorage.setItem('raven-layout-v3',JSON.stringify({version:3,order:groupOrder}));
 }catch{}
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
 function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
@@ -94,6 +89,8 @@ function renderFeatures(){
   renderBackground();renderChannels();
   $('remote-volume').textContent=!supported||features.volume===null?'Volume':(features.muted?'Muted':Math.round(features.volume)+'%');
   $('remote-volume').classList.toggle('stale-reading',!reachable);
+  const mute=document.querySelector('[data-key="mute"]'),muted=features?.muted===true;
+  mute.setAttribute('aria-pressed',String(muted));mute.setAttribute('aria-label',muted?'Unmute':'Mute');mute.title=muted?'Unmute':'Mute';mute.querySelector('use').setAttribute('href',muted?'#mute':'#volume');
   if(!supported){renderTimer();return;}
   $('ambient-toggle').textContent=features.ambient?'Close':'Show';
   $('ambient-toggle').setAttribute('aria-pressed',String(features.ambient));
@@ -528,9 +525,7 @@ function programmeTime(item){
   return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
 }
 function renderChannels(){
-  $('channels-open').disabled=!canAct()||channelsLoading||channelTuning;
-  $('channels-open').hidden=!features?.channels;
-  $('channels-open').closest('.playback').classList.toggle('with-channels',!!features?.channels);
+  $('channels-open').disabled=!features?.channels||!canAct()||channelsLoading||channelTuning;
   $('channels-loading').hidden=!channelsLoading&&!channelTuning;
   $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
   $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
@@ -597,19 +592,14 @@ $('channel-watch').addEventListener('click',async()=>{
   finally{channelTuning=false;renderChannels();}
 });
 function renderGroupOrder(){
-  const groups=groupOrder.map(id=>document.querySelector('[data-group="'+id+'"]'));
-  if(!editing&&groupOrder[groupOrder.length-1]==='navigation'){
-    mediaPanel.replaceChildren(...groups.slice(0,-1));
-    $('remote-groups').replaceChildren(mediaPanel,groups[groups.length-1]);
-  }else{
-    $('remote-groups').replaceChildren(...groups);
-  }
-  for(const [index,group] of groups.entries()){
+  for(const [index,id] of groupOrder.entries()){
+    const group=document.querySelector('[data-group="'+id+'"]');
+    $('remote-groups').append(group);
     group.querySelector('[data-move="-1"]').disabled=index===0;
     group.querySelector('[data-move="1"]').disabled=index===groupOrder.length-1;
   }
 }
-function saveGroupOrder(){try{localStorage.setItem('raven-layout-v2',JSON.stringify({version:2,order:groupOrder}));}catch{$('layout-announcement').textContent='Layout changed for this visit. This browser could not save it.';}}
+function saveGroupOrder(){try{localStorage.setItem('raven-layout-v3',JSON.stringify({version:3,order:groupOrder}));}catch{$('layout-announcement').textContent='Layout changed for this visit. This browser could not save it.';}}
 function endEdit(){
   editing=false;
   $('controls').classList.remove('editing');$('layout-toolbar').hidden=true;
@@ -630,7 +620,7 @@ $('settings-open').addEventListener('click',()=>{switchTab(settingsOpen?'remote'
 $('settings-back').addEventListener('click',()=>{switchTab('remote');$('settings-open').focus({preventScroll:true});});
 $('edit-layout').addEventListener('click',beginEdit);
 $('layout-done').addEventListener('click',()=>{endEdit();state();$('settings-open').focus({preventScroll:true});});
-$('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Playback, Volume, Navigation.';});
+$('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Navigation, Playback, Volume.';});
 for(const button of document.querySelectorAll('[data-move]'))button.addEventListener('click',()=>{
   if(!editing)return;
   const group=button.closest('[data-group]'),from=groupOrder.indexOf(group.dataset.group),to=from+Number(button.dataset.move);
