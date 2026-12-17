@@ -362,3 +362,26 @@ Cold-start refinement: the first after-boot guide request returned a recoverable
 now retries that read once automatically after750ms while retaining its loading
 state. Closing the sheet prevents the retry. Other errors still show the normal
 retry action. This changes the frontend cache token to0.5.0-settings2.
+
+
+Final candidate: signed CI50148740736 source5e38d5cca511fda7cccdb747b061718fc827d02e,
+APK SHA256 `d7683840b2adac49d3e1adb56511a7a4ec9257c950902e3f932880f98a051e6c`.
+This replaces the earlier in-session0.5.0 artifact above. Installed in place;
+final TV-served frontend again matched the APK. The final refinement changes
+only frontend/docs; its native source tree is identical to the reboot-tested
+ceecd22 build. That full reboot preserved pairing/background metadata, both
+standby locks, ADB1 and themed Home, without active playback.
+
+Against the actual TV-hosted page, Chromium390x844 verified every Settings tool,
+real native HTML select,46 options, programme details, Watch and Now Playing.
+Recorded requests show first channels503, automatic channels200, channel200 and
+Now Playing200: no manual retry. The selected programme was The Amazing World of
+Gumball on Cartoon Network. Both TCP19091 and UDP9777 were observed bound only
+to127.0.0.1, with no matching IPv6 listeners. The permanent loopback integration
+is intentional; the maintenance ADB forward was removed.
+
+The browser test was then stopped, Kodi playback explicitly closed, Home settled
+in foreground and no active audio/Now Playing remained. The maintenance-only
+session/state were revoked/deleted. Owner phone pairing and background choice
+were preserved. Physical iPhone Safari presentation and24-hour endurance remain
+separate, unverified client/endurance checks.
