@@ -20,7 +20,7 @@ public final class LibraryActivity extends Activity {
     private String lastPackage=null;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView text(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;}
-    @Override public void onCreate(Bundle state){super.onCreate(state);names.put("app.smarttube.fdroid","YouTube");names.put("io.github.jqssun.airplay","AirPlay");names.put("com.ionitech.airscreen","Windows Cast");names.put("app.flicky","App Store");}
+    @Override public void onCreate(Bundle state){super.onCreate(state);RemoteService.start(this);names.put("app.smarttube.fdroid","YouTube");names.put("io.github.jqssun.airplay","AirPlay");names.put("com.ionitech.airscreen","Windows Cast");names.put("app.flicky","App Store");}
     @Override public void onResume(){super.onResume();render();}
     private void open(String pkg){Intent launch=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);if(launch==null)launch=getPackageManager().getLaunchIntentForPackage(pkg);try{if(launch!=null)startActivity(launch);else Toast.makeText(this,"App is unavailable",Toast.LENGTH_SHORT).show();}catch(ActivityNotFoundException e){Toast.makeText(this,"App is unavailable",Toast.LENGTH_SHORT).show();}}
     private Button action(String label,Runnable run){Button b=new Button(this);b.setText(label);b.setTextColor(Color.rgb(236,241,246));b.setTextSize(16);b.setAllCaps(false);b.setMinHeight(dp(58));b.setPadding(dp(18),dp(12),dp(18),dp(12));
