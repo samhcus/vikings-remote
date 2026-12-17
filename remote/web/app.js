@@ -107,7 +107,6 @@ function state(){
   if(!reachable){held=false;stopHold();cancelGesture();clearRapid();}
   renderFeatures();
   $('apps-toggle').disabled=!paired;
-  $('photos-toggle').disabled=!paired;
   renderAppsState();
 }
 function stopHold(){clearTimeout(holdTimer);holdTimer=null;}
@@ -373,11 +372,7 @@ $('apps-sheet').addEventListener('click',event=>{
 $('apps-filter').addEventListener('input',renderAppList);
 $('apps-retry').addEventListener('click',async()=>{if(!reachable)await check(true);loadApps();});
 $('apps-store').addEventListener('click',()=>appAction('app.flicky','open'));
-$('photos-toggle').addEventListener('click',()=>{
-  if(!features?.background){message('Update the TV app to use photo backgrounds.');return;}
-  switchTab('evening');$('background-title').focus({preventScroll:true});$('background-section').scrollIntoView({block:'start',behavior:'auto'});
-  if(features.background.canChange&&!photoBlob&&!photoUploading){$('background-file').value='';$('background-file').click();}
-});
+
 
 function renderBackground(){
   const background=features&&features.background;

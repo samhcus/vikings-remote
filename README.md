@@ -10,8 +10,8 @@ for everyday control.
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
-app settings and Android-confirmed uninstall. Photos opens the local photo
-background picker directly from the main remote.
+app settings and Android-confirmed uninstall. More contains the Background picker, app management, Screensaver, Quiet mode
+and Timer. The main Remote stays focused on TV controls and typing.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
@@ -72,7 +72,7 @@ the companion stops its server; open Vikings Remote on the TV to start it again.
 
 ## Phone photo backgrounds
 
-On supported Android 7–9 dumbtv installations, open **Photos → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
+On supported Android 7–9 dumbtv installations, open **More → Background → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
 background**. It updates the TV Home background and the manual screensaver.
 **Use motion** restores the existing local video. The screensaver control is
 manual; it does not configure an automatic idle timeout.

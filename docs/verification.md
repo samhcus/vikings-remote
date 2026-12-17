@@ -159,8 +159,8 @@ long-term unattended endurance remain separate checks.
 
 ## Phone background candidate, 0.3.0
 
-The photo-background feature is prepared on `feature/photo-backgrounds`; it
-has not yet been installed on the TV. Signed CI
+The initial photo-background candidate was prepared on `feature/photo-backgrounds`
+before TV installation. The later hardware results below supersede those gates. Signed CI
 [49982868506](https://github.com/samhcus/vikings-remote/actions/runs/49982868506)
 passed the Java socket, image-policy and transaction checks and built the APK.
 The first candidate build exposed an omitted test dependency in the standalone
@@ -207,10 +207,43 @@ navigation and no double-tap magnification. Requests remained serialized.
 Screenshots use representative demo apps and connection state. Independent
 security review found no blocker in the installed-package or power boundaries.
 
-Actual TV installation is still pending. The TV-hosted old remote was reached
+At that initial check, TV installation was pending. The TV-hosted old remote was reached
 and its paired status succeeded; it reports no photo feature. ADB was not
 reachable from either WSL or Windows. The owner was asked to enable it; no
 ADB setting was changed. Leave debugging enabled until the owner says otherwise.
 The source/browser results do not establish native app launch/management,
 photo rendering, standby/wake endurance, reboot survival or physical Safari
 behavior for this candidate.
+
+## Fire OS storage correction and owner acceptance
+
+Actual TV testing exposed a507 save error: Fire OS25 permits the file writes
+but rejects `File.setLastModified` on emulated storage. Diagnostic logs isolated
+that call. Runtime230bbec instead writes/fsyncs fixed stage files and, only on
+a cache-key collision, waits within a bounded budget for natural write times
+to differ. It needs no timestamp-setting permission. The existing private
+journal, rollback and metadata-removing JPEG reencode remain. CI49989939113
+and the added natural/future-timestamp regressions passed; independent review
+found no blocker.
+
+On this Toshiba, the browser picker, preview and explicit Set action changed
+the actual Home background. Rapid replacements succeeded; Home and native
+screensaver photo rendering were observed after first-frame readiness. An
+upload while Stremio was open preserved its foreground activity. Stored
+Home/companion JPEGs matched and had no original EXIF. Invalid dimensions
+returned413 while preserving the selected revision. A full reboot retained
+the photo and browser pairing, started the service and custom Home, and kept
+ADB enabled. The owner independently confirmed an iPhone gallery photo
+appeared on the TV. Original motion files retained their exact hashes; actual
+changing video frames were checked on Home and the native screensaver after
+restoration. Synthetic test photos were removed before owner selection.
+
+Installed-app launching reached Stremio; Details opened Fire TV Applications
+settings, and Uninstall opened Android's confirmation. Cancelling retained
+the test app. Browser Sleep/Wake produced Standby/Connected and Android
+PowerManager Asleep/Awake respectively. This is a bounded cycle check, not
+a long-term endurance or every-app compatibility claim.
+
+Owner UX refinement: Background and app management belong under More. The
+main Remote now contains only core TV controls and Keyboard. Focused320/390px
+checks and independent UX review passed for this revised layout.
