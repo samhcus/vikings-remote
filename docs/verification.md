@@ -1,3 +1,5 @@
+> Current installed version: **0.5.5**. See [fit scrolling and local press feedback](#055-fit-scrolling-and-local-press-feedback) for the latest evidence; older layout sections record superseded iterations.
+
 # 0.2 verification
 
 Hardware: Toshiba AFTKMST12 / Fire OS 6.7.1.0 / Android 7.1.2 / SDK25 / ARMv7.
@@ -464,3 +466,37 @@ Signed CI50164395350/source52107d5d1030270b16dd6f5eb08f630e924b672f passed.
 APK SHA256 `4b76bc39c7106a1424dd473ba57de746117261cd3569f612fd7c45b2ce804f82`.
 Installed0.5.4; all TV-served frontend assets matched the signed APK, version and
 ADB1 verified. Native backend unchanged; physical Safari remains owner-side.
+
+
+## 0.5.5 fit scrolling and local press feedback
+
+Source debugging found two concrete causes of the reported flashing: temporary
+busy state disabled unrelated main controls (disabled opacity), and a second
+pressed animation ran when each network response arrived. Main controls now keep
+stable appearance during another command. Feedback follows the physical press,
+not the reply. Key/media, power and text submissions use a bounded ordered queue
+(eight waiting plus one in flight); leaving, offline and editing cancel unsent
+work. Text queued behind a slow command retains its contents and success message.
+Genuine offline/edit/unsupported disabled states remain.
+
+The latest owner permits a larger pad when it fits. Three uniform button rows
+stay bottom-aligned; the pad uses the room above them. Layout/visual-viewport
+observers lock HTML/body scrolling only for a fitting Remote view. Settings,
+dialogs, typing, zoom and actual overflow release it. Zoom does not resize the
+whole layout to the magnified visual viewport. No global touchmove interception.
+
+Implementation and independent Chromium390x844/320x568/320x300 checks passed fit,
+real overflow scrolling, Settings/dialog/typing release, simulated zoom guard,
+observer stability, delayed450–700ms replies, peer style stability, queue ordering,
+bounds, cancellation and text queueing. Root repeated the main smoke against the
+actual TV-served assets and production CSP with mocked API responses: fit view
+scrolling stayed hidden, overflow auto/visible, pad612/336px, exact row alignment,
+only pressed button feedback, five mixed commands ordered and zero browser/CSP
+errors. No TV control requests were sent by this intercepted browser test.
+
+Signed CI50168360270/source1fcfa7aa56d69cb2ae5f4a15f1c21ca1d3fa2b53 passed.
+APK SHA256 `3b99fc71bc373e84394b91c5c4cad49a0339f0223834791811cacc3ef757c524`.
+Installed0.5.5; all TV-served assets matched, version and ADB1 verified. Native
+backend unchanged. WebKit test engine is not installed; it was checked but no
+new browser/dependencies installed. Physical iPhone scroll/feedback confirmation
+was requested and remains separate from Chromium evidence.
