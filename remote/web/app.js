@@ -394,9 +394,11 @@ $('background-set').addEventListener('click',async()=>{
   photoUploading=true;$('background-error').textContent='';renderBackground();
   const ok=await command('background/photo',photoBlob,$('background-set'),'Background set.');
   photoUploading=false;
-  if(ok&&features?.background?.mode==='photo'){clearPhoto();$('background-choose').focus();}
+  const confirmed=ok&&features?.background?.mode==='photo';
+  if(confirmed)clearPhoto();
   else $('background-error').textContent=ok?'Background not confirmed. Reconnect to check the TV.':$('message').textContent;
   renderBackground();
+  if(confirmed)$('background-choose').focus();
 });
 $('background-motion').addEventListener('click',async()=>{
   const ok=await command('background/motion',{},$('background-motion'));
