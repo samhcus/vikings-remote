@@ -24,7 +24,7 @@ public final class FireTV implements LocalServer.Gateway {
             public void checkServerTrusted(X509Certificate[] chain,String type)throws CertificateException{
                 try{if(chain.length==0)throw new CertificateException("Missing TV certificate");
                     String fingerprint=hex(MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded()));String pinned=prefs.getString("tv_certificate","");
-                    if(!pinned.isEmpty()&&!pinned.equals(fingerprint))throw new CertificateException("TV certificate changed; reset pairing on TV");
+                    if(!pinned.isEmpty()&&!pinned.equals(fingerprint)){android.util.Log.w("VikingsRemote","Native certificate pin mismatch");throw new CertificateException("TV certificate changed; reset pairing on TV");}
                     observedCertificate=fingerprint;
                 }catch(GeneralSecurityException e){throw new CertificateException(e);}
             }
@@ -52,7 +52,7 @@ public final class FireTV implements LocalServer.Gateway {
                 ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[1024];int n;
                 while((n=in.read(bytes))!=-1){if(out.size()+n>65536)throw new IOException("TV response too large");out.write(bytes,0,n);}return out.toString("UTF-8");
             }
-        }catch(Exception e){android.util.Log.w("VikingsRemote","Native request failed: "+e.getClass().getSimpleName());throw e;}finally{connection.disconnect();}
+        }catch(Exception e){android.util.Log.w("VikingsRemote","Native request failed: "+e.getClass().getSimpleName());for(Throwable c=e.getCause();c!=null;c=c.getCause())android.util.Log.w("VikingsRemote","Cause: "+c.getClass().getSimpleName());throw e;}finally{connection.disconnect();}
     }
     private void wakeService(){
         try{
