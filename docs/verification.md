@@ -407,3 +407,20 @@ Mocked390x844/320x568 and independent rendered UX checks passed header placement
 no tab bar, idle/playing panel, channels/Now Playing,44px targets, no overflow,
 Settings tools, keyboard and edit/reparent behavior. Physical Safari acceptance
 of this arrangement remains owner-side; no new24-hour endurance claim is made.
+
+
+## 0.5.2 compact Channels button
+
+Owner removed the Now Playing requirement after seeing the panel. The main
+remote now has Channels as the fifth playback-row button and volume beneath it.
+The expanded status area, idle placeholder and playback-status polling are gone.
+Channel details remain inside the chooser. Header Settings, thumb navigation,
+Settings tools and explicit layout editing are retained.
+
+Signed CI50157339079/source9e8d4257c8e7256199bf49c7ae698e0399d06046 passed.
+APK SHA256 `6c2e7657b44333e2ff2546d617b39b0ad03b904b7dde5051869b1012ed347156`.
+Installed in place; TV-served HTML/CSS/JS match the APK. Version0.5.2 and ADB1
+verified. Independent390x844/320x568 browser checks passed the one-row Channels
+button, native chooser/tuning, Settings/editing, no overflow and44px targets.
+The compact media area measured123/115px high, and no Now Playing requests were
+observed across a polling interval. Physical Safari remains owner-side.
