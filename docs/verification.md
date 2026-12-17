@@ -385,3 +385,25 @@ in foreground and no active audio/Now Playing remained. The maintenance-only
 session/state were revoked/deleted. Owner phone pairing and background choice
 were preserved. Physical iPhone Safari presentation and24-hour endurance remain
 separate, unverified client/endurance checks.
+
+
+## 0.5.1 header Settings and media panel
+
+The owner's annotated phone screenshot supersedes the earlier bottom-tab design:
+only TV gesture navigation belongs at the bottom. Settings now sits in the header
+immediately left of Power; the app tab bar and its reserved padding are removed.
+One middle panel contains Now Playing, Channels, playback and volume. Its idle
+state is visible. Settings retains all tools and Settings-only layout editing;
+editing flattens the groups and Done restores the media wrapper.
+
+Signed CI50155010522/sourcec183cf730ab1224479bd61faa64265c8cd8769e4 passed.
+APK SHA256 `55645230bb2e03d6ca56a78e16a217077494e38f3c89a7db6c0fe064d8759025`.
+Installed in place on the Toshiba; all TV-served frontend assets matched the APK.
+The TV stayed asleep, without audio or reboot; both standby locks and ADB1 were
+verified afterward. No pairing reset, TV playback or personal-media access was
+needed. Native Java source is unchanged from the previously reboot-tested version.
+
+Mocked390x844/320x568 and independent rendered UX checks passed header placement,
+no tab bar, idle/playing panel, channels/Now Playing,44px targets, no overflow,
+Settings tools, keyboard and edit/reparent behavior. Physical Safari acceptance
+of this arrangement remains owner-side; no new24-hour endurance claim is made.
