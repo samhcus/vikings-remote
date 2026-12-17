@@ -6,6 +6,7 @@ let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
 let mode='touchpad', requestTail=Promise.resolve();
 let rapidQueue=[], rapidRunning=false, rapidBusy=false;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
+let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
 function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
 function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
@@ -47,7 +48,7 @@ function applyFeatures(raw){
     nightRestoreVolume:number(raw.nightRestoreVolume,0,100),
     volume:number(raw.volume,0,100),muted:raw.muted===true,
     sleepAt:sleepAt===null?0:sleepAt,ambient:raw.ambient===true,
-    youtube:raw.youtube===true,awake:raw.awake!==false,
+    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,
     background:raw.background&&raw.background.supported===true?{supported:true,canChange:raw.background.canChange===true,mode:raw.background.mode==='photo'?'photo':'motion',revision:typeof raw.background.revision==='string'?raw.background.revision:'',motionAvailable:raw.background.motionAvailable===true,reason:typeof raw.background.reason==='string'?raw.background.reason:''}:null,
   };
 }
@@ -66,8 +67,10 @@ function switchTab(tab,focus=false){
 function renderFeatures(){
   const supported=!!features;
   $('view-tabs').hidden=!paired||!supported;
-  $('power-tv').hidden=!supported;
-  if(supported)$('power-tv').querySelector('span').textContent=features.awake?'Turn TV off':'Turn TV on';
+  $('power-tv').hidden=!paired||!features?.power;
+  $('power-tv').disabled=!canAct()||rapidRunning||powerPending!==null;
+  $('power-tv').setAttribute('aria-label',powerPending===null?(features?.awake?'Sleep TV':'Wake TV'):(powerPending?'Waking TV':'Sleeping TV'));
+  $('power-tv').setAttribute('aria-busy',String(powerPending!==null));
   if(!supported&&selectedTab==='evening')selectedTab='remote';
   renderPanels();
   renderBackground();
@@ -83,12 +86,12 @@ function renderFeatures(){
   $('quiet-detail').textContent=features.night&&features.nightRestoreVolume!==null
     ?'Turning quiet mode off restores '+Math.round(features.nightRestoreVolume)+'% volume.'
     :'Caps volume at 12% without raising an already quiet TV.';
-  $('youtube-section').hidden=!features.youtube;
-  $('wake-section').hidden=features.awake;
+
   renderTimer();
 }
 function state(){
-  $('status-text').textContent=reachable?(paired?'Connected':'Pair TV'):'TV offline';
+  $('status-text').textContent=reachable?(paired?(features?.awake===false?'Standby':'Connected'):'Pair TV'):'TV offline';
+  if(powerPending!==null)$('status-text').textContent=powerPending?'Waking…':'Sleeping…';
   $('status').classList.toggle('ready',reachable&&paired);
   $('pairing').hidden=paired;
   controlButtons().forEach(b=>{
@@ -103,6 +106,9 @@ function state(){
   $('evening').setAttribute('aria-busy',String(busy));
   if(!reachable){held=false;stopHold();cancelGesture();clearRapid();}
   renderFeatures();
+  $('apps-toggle').disabled=!paired;
+  $('photos-toggle').disabled=!paired;
+  renderAppsState();
 }
 function stopHold(){clearTimeout(holdTimer);holdTimer=null;}
 function cancelGesture(){gesture=null;$('touchpad').classList.remove('active');}
@@ -118,7 +124,7 @@ async function performRequest(route,data){
     const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:photo?data:JSON.stringify(data),credentials:'same-origin',redirect:'error',signal:controller.signal});
     let result;try{result=await response.json();}catch{throw new Error('The TV returned an unreadable response. Try again.');}
     if(!response.ok){
-      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;clearPhoto();state();}
+      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
       if(response.status===503){reachable=false;state();}
       throw new Error(result.error||'The TV could not complete that action.');
@@ -151,6 +157,7 @@ async function command(route,data,button,successMessage=''){
   state();
   try{
     const result=await api(route,data);
+    if(route==='power'&&(result.features?.power!==true||result.features?.awake!==data.awake))throw new Error('The TV did not confirm its power state.');
     if(route.startsWith('background/')&&result.features?.background?.supported!==true)throw new Error('Background not confirmed. Reconnect to check the TV.');
     if(Object.prototype.hasOwnProperty.call(result,'features'))applyFeatures(result.features);
     message(successMessage);
@@ -189,7 +196,7 @@ async function press(button){
   const route=button.dataset.key?'key':button.dataset.app?'app':'media';
   const data=button.dataset.key?{key:button.dataset.key}:button.dataset.app?{app:button.dataset.app}:{action:button.dataset.media,...(button.dataset.direction?{direction:button.dataset.direction}:{})};
   if(isRapid(route,data))await queueRapid(route,data,button);
-  else await command(route,data,button);
+  else {const ok=await command(route,data,button);if(ok&&button.closest('#apps-sheet'))closeApps();}
 }
 // A double-click default must not magnify controls. Clicks still dispatch separately.
 // No touchend cancellation: that would suppress Safari's intentional synthetic clicks.
@@ -247,26 +254,12 @@ document.querySelectorAll('[data-minutes]').forEach(button=>button.addEventListe
 $('timer-cancel').addEventListener('click',async()=>{
   if(await command('timer',{minutes:0},$('timer-cancel'),'Sleep timer cancelled.'))document.querySelectorAll('[data-minutes]').forEach(b=>b.setAttribute('aria-pressed','false'));
 });
-function youtubeLink(text){
-  try{
-    const url=new URL(text.trim());if(url.protocol!=='https:'||url.username||url.password||url.port)return false;
-    let id;if(url.hostname==='youtu.be')id=url.pathname.slice(1).split('/')[0];
-    else if(['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname)){
-      id=url.pathname==='/watch'?url.searchParams.get('v'):url.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
-    }
-    return typeof id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(id);
-  }catch{return false;}
-}
-$('youtube-form').addEventListener('submit',async e=>{
-  e.preventDefault();const input=$('youtube-url'),url=input.value.trim();
-  if(!youtubeLink(url)){$('youtube-error').textContent='Paste a valid HTTPS YouTube video link.';input.setAttribute('aria-invalid','true');input.focus();return;}
-  $('youtube-error').textContent='';input.removeAttribute('aria-invalid');
-  const ok=await command('youtube',{url},$('youtube-form').querySelector('button'),'Opened in YouTube on the TV.');
-  if(!ok)$('youtube-error').textContent=$('message').textContent;
+$('power-tv').addEventListener('click',async()=>{
+  if(!features?.power||!canAct()||rapidRunning||powerPending!==null)return;
+  const desired=!features.awake;powerPending=desired;state();
+  await command('power',{awake:desired},$('power-tv'));
+  powerPending=null;state();check(true);
 });
-$('youtube-url').addEventListener('input',()=>{$('youtube-error').textContent='';$('youtube-url').removeAttribute('aria-invalid');});
-$('power-tv').addEventListener('click',()=>features&&command(features.awake?'key':'wake',features.awake?{key:'sleep'}:{},$('power-tv'),features.awake?'TV entering standby.':'TV waking up.'));
-$('wake-tv').addEventListener('click',()=>command('wake',{},$('wake-tv'),'Wake request sent to the TV.'));
 document.addEventListener('visibilitychange',()=>{held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
 window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
 $('show-code').addEventListener('click',async()=>{
@@ -286,9 +279,106 @@ $('keyboard-toggle').addEventListener('click',()=>{const open=$('typing').hidden
 $('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
-  try{await api('forget');clearPhoto();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
+  try{await api('forget');clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
   catch(e){message(e.message);}finally{busy=false;state();}
 });
+function validApps(raw){
+  if(!Array.isArray(raw))throw new Error('The TV returned an unreadable app list.');
+  const found=new Set();
+  return raw.slice(0,64).filter(app=>app&&typeof app.id==='string'&&app.id.length<=200&&/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(app.id)&&typeof app.name==='string'&&app.name.trim()&&!found.has(app.id)&&found.add(app.id)).map(app=>({id:app.id,name:app.name.trim().slice(0,100)}));
+}
+function renderAppsState(){
+  const modern=features?.apps===true;
+  $('apps-modern').hidden=!modern;$('apps-legacy').hidden=modern;
+  $('apps-sheet').setAttribute('aria-busy',String(appsLoading||appActing));
+  $('apps-error').textContent=appsFailure;
+  $('apps-retry').hidden=!modern||!appsFailure;
+  $('apps-retry').disabled=!paired||busy||rapidRunning;
+  $('apps-filter').disabled=appsLoading||!appsLoaded;
+  if(appsLoading)$('apps-count').textContent='Loading apps…';
+  else if(appsLoaded){const filter=$('apps-filter').value.trim().toLocaleLowerCase(),count=appsList.filter(app=>app.id!=='app.flicky'&&app.name.toLocaleLowerCase().includes(filter)).length;$('apps-count').textContent=count?count+' app'+(count===1?'':'s'):filter?'No matching apps.':'No apps found.';}
+  else $('apps-count').textContent='';
+  $('apps-list').hidden=!appsLoaded||appsLoading;
+  $('apps-store').hidden=!modern||!appsLoaded||appsLoading||!appsList.some(app=>app.id==='app.flicky');
+  $('apps-store').disabled=!canAct()||rapidRunning||appActing;
+  document.querySelectorAll('#apps-list button,#apps-legacy button').forEach(button=>button.disabled=!canAct()||rapidRunning||appActing||appsLoading);
+}
+function renderAppList(){
+  const filter=$('apps-filter').value.trim().toLocaleLowerCase();
+  const filtered=appsList.filter(app=>app.id!=='app.flicky'&&app.name.toLocaleLowerCase().includes(filter));
+  $('apps-list').replaceChildren();
+  $('apps-count').textContent=filtered.length?filtered.length+' app'+(filtered.length===1?'':'s'):filter?'No matching apps.':'No apps found.';
+  for(const [index,app] of filtered.entries()){
+    const row=document.createElement('div');row.className='app-cell';
+    const open=document.createElement('button');open.className='app-open';open.setAttribute('aria-label','Open '+app.name);
+    const name=document.createElement('span');name.textContent=app.name;
+    const action=document.createElement('span');action.className='hint';action.textContent='Open';
+    open.append(name,action);open.addEventListener('click',()=>appAction(app.id,'open'));
+    const more=document.createElement('button');more.className='app-more';more.textContent='•••';more.setAttribute('aria-label','Actions for '+app.name);more.setAttribute('aria-expanded','false');
+    const actions=document.createElement('div');actions.id='app-actions-'+index;actions.className='app-actions';actions.hidden=true;actions.setAttribute('role','group');actions.setAttribute('aria-label',app.name+' actions');
+    more.setAttribute('aria-controls',actions.id);more.addEventListener('click',()=>{const show=actions.hidden;actions.hidden=!show;more.setAttribute('aria-expanded',String(show));});
+    for(const [label,type] of [['App details','details'],['Uninstall on TV','uninstall']]){
+      const button=document.createElement('button');button.textContent=label;button.addEventListener('click',()=>appAction(app.id,type));actions.append(button);
+    }
+    row.append(open,more,actions);$('apps-list').append(row);
+  }
+  renderAppsState();
+}
+async function loadApps(){
+  if(!features?.apps||appsLoading||appActing)return;
+  if(!canAct()||rapidRunning){appsFailure=reachable?'Wait for the current action, then try again.':'TV offline. Reconnect, then try again.';renderAppsState();return;}
+  appsLoading=true;appsLoaded=false;appsFailure='';busy=true;mutationVersion++;state();
+  try{
+    const result=await api('apps');appsList=validApps(result.apps);appsLoaded=true;
+    if(result.features)applyFeatures(result.features);renderAppList();
+  }catch(error){appsFailure=error.message;}
+  finally{appsLoading=false;busy=false;state();if(!$('apps-sheet').open&&document.activeElement===document.body)$('apps-toggle').focus({preventScroll:true});}
+}
+async function appAction(id,action){
+  if(!appsLoaded||!appsList.some(app=>app.id===id)||!['open','details','uninstall'].includes(action)||!canAct()||rapidRunning||appActing)return;
+  appActing=true;busy=true;mutationVersion++;appsFailure='';state();
+  let success=false;
+  try{
+    const result=await api('apps/action',{id,action});
+    const confirmed=validApps(result.apps);
+    appsList=confirmed;if(result.features)applyFeatures(result.features);renderAppList();
+    message(action==='uninstall'?'Confirm uninstall on the TV':action==='details'?'App details opened on the TV.':'');success=true;
+  }catch(error){appsFailure=error.message;message(error.message);}
+  finally{appActing=false;busy=false;state();if(success)closeApps();}
+}
+function closeApps(){
+  if($('apps-sheet').open)$('apps-sheet').close();
+}
+$('apps-toggle').addEventListener('click',()=>{
+  if(!paired||$('apps-sheet').open)return;
+  held=false;stopHold();cancelGesture();clearRapid();
+  appsFailure='';$('apps-filter').value='';renderAppsState();
+  $('apps-sheet').showModal();$('apps-close').focus();
+  if(features?.apps)loadApps();
+});
+$('apps-close').addEventListener('click',closeApps);
+$('apps-sheet').addEventListener('close',()=>{setTimeout(()=>{const target=paired?$('apps-toggle'):$('show-code');if(!target.disabled)target.focus({preventScroll:true});},0);});
+$('apps-sheet').addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const focusable=[...$('apps-sheet').querySelectorAll('button,input')].filter(item=>!item.disabled&&item.getClientRects().length);
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(event.shiftKey&&(document.activeElement===first||!focusable.includes(document.activeElement))){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&(document.activeElement===last||!focusable.includes(document.activeElement))){event.preventDefault();first?.focus();}
+});
+$('apps-sheet').addEventListener('click',event=>{
+  if(event.target!==$('apps-sheet'))return;
+  const rect=$('apps-sheet').getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeApps();
+});
+$('apps-filter').addEventListener('input',renderAppList);
+$('apps-retry').addEventListener('click',async()=>{if(!reachable)await check(true);loadApps();});
+$('apps-store').addEventListener('click',()=>appAction('app.flicky','open'));
+$('photos-toggle').addEventListener('click',()=>{
+  if(!features?.background){message('Update the TV app to use photo backgrounds.');return;}
+  switchTab('evening');$('background-title').focus({preventScroll:true});$('background-section').scrollIntoView({block:'start',behavior:'auto'});
+  if(features.background.canChange&&!photoBlob&&!photoUploading){$('background-file').value='';$('background-file').click();}
+});
+
 function renderBackground(){
   const background=features&&features.background;
   $('background-section').hidden=!paired||!background;

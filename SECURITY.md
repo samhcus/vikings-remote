@@ -17,8 +17,9 @@ The public X-Api-Key protocol constant is not a personal credential.
 
 The app provides fixed remote actions and a bounded photo-background upload,
 not ADB, arbitrary filesystem or shell access.
-Network ADB can be turned off after installing/verifying the app. Its absence is
-not proof of the TV firmware's security. Keep vendor updates enabled.
+Everyday control does not require network ADB. The owner chooses when to turn
+it off; the current instruction is to leave it enabled. Its absence would not
+prove the TV firmware's security. Keep vendor updates enabled.
 
 Reset in the TV app revokes paired browsers and native credentials. Each browser
 can also forget itself. Restart persistence, revocation and held requests across
@@ -63,3 +64,21 @@ on this older Android model to access dumbtv’s external-files folder. They are
 broader OS permissions than the application's fixed-file interface. The feature
 is unavailable on newer scoped-storage systems. Uploads use the same trusted-
 LAN plain HTTP limitation as remote commands; they do not pass through a VPS.
+
+## Phone app controls and power
+
+The paired Apps endpoints enumerate at most64 launchable, non-system apps.
+Each app action revalidates membership in the current installed-app list;
+self, the launcher, system/updated-system packages and caller-supplied intents
+are excluded. Caller data is only a bounded identifier and one of Open,
+Details or Uninstall. Android handles uninstall confirmation on the TV. No
+APK-upload endpoint or package-installer privilege is added.
+
+Power requests specify the desired awake/sleep state and wait for the TV's
+PowerManager to confirm it. Repeated requests for the current state do not
+toggle the TV. An unreachable TV cannot receive a wake request over this HTTP
+service. These actions retain the same session, Host and Origin checks.
+
+The owner explicitly requires leaving ADB debugging enabled until they ask
+for it to be disabled. This supersedes automatic maintenance-closure plans;
+ADB is not used by everyday remote commands.

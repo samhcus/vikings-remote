@@ -8,8 +8,10 @@ App Store account, subscription, ads, analytics, root, or network ADB is needed
 for everyday control.
 
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
-phone keyboard and shortcuts for Stremio, SmartTube, AirPlay and the TV home.
-The app library is also available directly from the phone.
+phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
+The phone’s Apps sheet lists installed TV apps, with search, direct launch,
+app settings and Android-confirmed uninstall. Photos opens the local photo
+background picker directly from the main remote.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
@@ -23,10 +25,14 @@ TV controls run locally without a separate server:
 
 - **Screensaver:** show or close silent local scenery or your selected photo behind a clock.
   Opening it requests playback pause; Back, OK or a direction returns home.
-- **App library:** open installed apps, browse the existing Flicky app store, and
-  hold OK or press Menu for app details or Android-confirmed removal. System
-  apps and the launcher are excluded from the library.
-- **Power:** put the TV in standby and wake it while its network remains available.
+- **Apps:** browse and filter actual installed TV apps on the phone, open them,
+  and use each app’s actions for settings or **Uninstall on TV**. Removal still
+  requires Android’s TV confirmation. **Get apps** opens the existing Flicky
+  store when installed. The TV library remains available too. System apps,
+  the remote itself and the launcher are excluded.
+- **Power:** a compact header button puts the TV in standby or wakes it while
+  its network remains available. The control waits for confirmed TV state;
+  sleep and wake requests are explicit, not blind toggles.
   It cannot turn on an unplugged TV or reach a TV that shuts off Wi-Fi.
 - **Quiet mode:** caps media volume at 12% without raising an already quiet TV.
   Turning it off restores the saved previous level. It is a volume limit, not
@@ -34,9 +40,6 @@ TV controls run locally without a separate server:
 - **Sleep timer:** a real TV-owned 15/30/60/90-minute deadline, replaceable and
   cancellable from the phone. It requests pause and sleep when due; future
   deadlines survive restarts, expired deadlines do not put a newly booted TV to sleep.
-- **YouTube handoff:** paste a YouTube video link and open it in the existing
-  SmartTube app. Tracking/redirect parameters are discarded; arbitrary websites
-  are never fetched or proxied by the companion.
 - **Faster navigation:** Buttons/Touchpad modes, intentional rapid taps without double-tap magnification, and a shortcut to the existing
   Windows/Chrome Cast receiver.
 
@@ -69,8 +72,7 @@ the companion stops its server; open Vikings Remote on the TV to start it again.
 
 ## Phone photo backgrounds
 
-On supported Android 7–9 dumbtv installations, open **More → Background →
-Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
+On supported Android 7–9 dumbtv installations, open **Photos → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
 background**. It updates the TV Home background and the manual screensaver.
 **Use motion** restores the existing local video. The screensaver control is
 manual; it does not configure an automatic idle timeout.
@@ -111,7 +113,7 @@ export REMOTE_KEYSTORE=/private/path/signing.p12
 ./remote/build.sh
 ```
 
-The build first runs the real socket/session security tests, then compiles,
+The build first runs the real socket/session and background-recovery tests, then compiles,
 signs, verifies and hashes `remote/build/vikings-remote.apk`. Keep the signing
 identity private and stable for updates. CI uses repo secrets
 `REMOTE_KEYSTORE_B64` (base64 PKCS12) and `REMOTE_KEYSTORE_PASS`. Pull requests

@@ -186,4 +186,31 @@ upload; focus now returns to Choose photo after photo/motion completion.
 Still required: install the stable-signed candidate with ADB temporarily
 available, grant storage access, prove actual Home and screensaver photo
 replacement/refresh, preserve the foreground app, restore cinematic motion,
-and verify restart persistence. Close ADB after device verification.
+and verify restart persistence. The owner now explicitly requires leaving ADB
+debugging enabled until they ask for it to be disabled; this supersedes the
+earlier automatic closure plan.
+
+## Integrated phone controls candidate
+
+The candidate now replaces the power row with a44px header action and puts
+Apps, Keyboard and Photos on the main remote. The YouTube URL form is removed.
+The phone app catalog uses installed launchable user apps; app actions are
+fixed Open/Details/Uninstall with confirmation on the TV. Explicit power
+requests wait for the requested PowerManager state before reporting success.
+Signed native CI49984132709 and PR CI49984142103 passed for55536d9.
+
+Chromium checks at320/390/1280px covered power pending/confirmed/409/offline/
+unknown state, catalog loading/filter/no results/retry, open/details/uninstall
+without optimistic removal, native dialog focus/Escape, old-APK fallback,
+Photos entry/picker/preview/explicit upload,401 closing the modal, rapid
+navigation and no double-tap magnification. Requests remained serialized.
+Screenshots use representative demo apps and connection state. Independent
+security review found no blocker in the installed-package or power boundaries.
+
+Actual TV installation is still pending. The TV-hosted old remote was reached
+and its paired status succeeded; it reports no photo feature. ADB was not
+reachable from either WSL or Windows. The owner was asked to enable it; no
+ADB setting was changed. Leave debugging enabled until the owner says otherwise.
+The source/browser results do not establish native app launch/management,
+photo rendering, standby/wake endurance, reboot survival or physical Safari
+behavior for this candidate.
