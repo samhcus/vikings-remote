@@ -102,7 +102,7 @@ public final class AmbientActivity extends Activity {
                     }
                 }
             }catch(RuntimeException|OutOfMemoryError ignored){}
-            finally{try{reader.release();}catch(RuntimeException ignored){}}
+            finally{try{reader.release();}catch(Exception ignored){}}
             final Bitmap poster=frame;
             main.post(()->{
                 if(poster==null)return;
