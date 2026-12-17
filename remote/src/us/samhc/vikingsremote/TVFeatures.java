@@ -1,0 +1,71 @@
+package us.samhc.vikingsremote;
+
+import android.content.*;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.*;
+import org.json.*;
+
+/** Device-owned evening controls. No arbitrary intents, URL fetching or file access. */
+public final class TVFeatures implements LocalServer.Gateway {
+    private final Context context;
+    private final FireTV tv;
+    private final AudioManager audio;
+    private final SharedPreferences prefs;
+    private final BroadcastReceiver volumeListener=new BroadcastReceiver(){public void onReceive(Context c,Intent i){enforceQuiet();}};
+    TVFeatures(Context context,FireTV tv){
+        this.context=context.getApplicationContext();this.tv=tv;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);prefs=context.getSharedPreferences("evening",Context.MODE_PRIVATE);
+        this.context.registerReceiver(volumeListener,new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));enforceQuiet();SleepTimer.restore(context);
+    }
+    public void close(){try{context.unregisterReceiver(volumeListener);}catch(IllegalArgumentException ignored){}}
+    public boolean reachable(){return tv.reachable();}
+    public boolean paired(){return tv.paired();}
+    public void startPairing()throws Exception{tv.startPairing();}
+    public boolean verifyPin(String body)throws Exception{return tv.verifyPin(body);}
+    private int maximum(){return Math.max(1,audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));}
+    private int percent(int value){return Math.round(value*100f/maximum());}
+    private void setVolume(int value){
+        boolean muted=audio.isStreamMute(AudioManager.STREAM_MUSIC);audio.setStreamVolume(AudioManager.STREAM_MUSIC,Math.max(0,Math.min(maximum(),value)),0);
+        if(muted&&!audio.isStreamMute(AudioManager.STREAM_MUSIC))audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_MUTE,0);
+    }
+    private void enforceQuiet(){if(prefs.getBoolean("night",false)){int current=audio.getStreamVolume(AudioManager.STREAM_MUSIC);int capped=EveningRules.quietVolume(current,maximum());if(capped<current)setVolume(capped);}}
+    private boolean smartTube(){return context.getPackageManager().getLeanbackLaunchIntentForPackage("app.smarttube.fdroid")!=null;}
+    public String features(){
+        try{
+            boolean night=prefs.getBoolean("night",false);
+            return new JSONObject().put("ambientSupported",true).put("night",night).put("nightRestoreVolume",night?percent(prefs.getInt("night_before",0)):JSONObject.NULL)
+                .put("volume",percent(audio.getStreamVolume(AudioManager.STREAM_MUSIC))).put("muted",audio.isStreamMute(AudioManager.STREAM_MUSIC))
+                .put("sleepAt",SleepTimer.deadline(context)).put("serverNow",System.currentTimeMillis()).put("ambient",AmbientActivity.active)
+                .put("youtube",smartTube()).put("awake",((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()).toString();
+        }catch(JSONException e){return "{}";}
+    }
+    public String control(String route,String body)throws Exception{
+        if(!route.equals("/api/ambient")&&!route.equals("/api/night")&&!route.equals("/api/timer")&&!route.equals("/api/youtube")&&!route.equals("/api/wake"))return tv.control(route,body);
+        JSONObject input;try{input=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
+        if(route.equals("/api/night")){
+            if(!input.has("enabled")||!(input.get("enabled") instanceof Boolean))throw new LocalServer.Problem(400,"Choose quiet mode on or off");
+            boolean enabled=input.getBoolean("enabled"),was=prefs.getBoolean("night",false);
+            if(enabled){if(!was)prefs.edit().putInt("night_before",audio.getStreamVolume(AudioManager.STREAM_MUSIC)).putBoolean("night",true).commit();enforceQuiet();}
+            else if(was){int before=prefs.getInt("night_before",audio.getStreamVolume(AudioManager.STREAM_MUSIC));prefs.edit().putBoolean("night",false).remove("night_before").commit();setVolume(before);}
+        }else if(route.equals("/api/timer")){
+            Object minutes=input.opt("minutes");if(!(minutes instanceof Integer))throw new LocalServer.Problem(400,"Choose a sleep duration");
+            try{SleepTimer.set(context,(Integer)minutes);}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}
+        }else if(route.equals("/api/ambient")){
+            if(!input.has("enabled")||!(input.get("enabled") instanceof Boolean))throw new LocalServer.Problem(400,"Choose ambience on or off");
+            if(input.getBoolean("enabled")){
+                tv.control("/api/media","{\"action\":\"pause\"}");
+                context.startActivity(new Intent(context,AmbientActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("motion",input.optBoolean("motion",true)));
+                // Return state only after the main-thread activity transition has a chance to occur.
+                for(int i=0;i<20&&!AmbientActivity.active;i++)Thread.sleep(50);
+            }else{AmbientActivity.closeToHome(context);for(int i=0;i<20&&AmbientActivity.active;i++)Thread.sleep(50);}
+        }else if(route.equals("/api/youtube")){
+            if(!smartTube())throw new LocalServer.Problem(409,"SmartTube is not installed on this TV");
+            String link;try{link=VideoLinks.youtube(input.optString("url",""));}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}
+            Intent video=new Intent(Intent.ACTION_VIEW,Uri.parse(link)).setPackage("app.smarttube.fdroid").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try{context.startActivity(video);}catch(ActivityNotFoundException e){throw new LocalServer.Problem(409,"This SmartTube build cannot open video links");}
+        }else if(route.equals("/api/wake")){
+            if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive())tv.control("/api/key","{\"key\":\"power\"}");
+        }
+        return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
+    }
+}

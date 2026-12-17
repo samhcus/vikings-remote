@@ -16,7 +16,7 @@ public final class FireTV implements LocalServer.Gateway {
     private final SSLSocketFactory tls;
     private volatile String observedCertificate="";
     private volatile String observedPublicKey="";
-    private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","volume_up","volume_down","mute","backspace"));
+    private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","power","volume_up","volume_down","mute","backspace"));
     private static final Set<String> APPS=new HashSet<>(Arrays.asList("com.stremio.one","app.smarttube.fdroid","io.github.jqssun.airplay","com.ionitech.airscreen","tv.dumbtv.home"));
     public FireTV(SharedPreferences prefs,boolean themedHome)throws Exception{
         this.prefs=prefs;this.themedHome=themedHome;SSLContext context=SSLContext.getInstance("TLS");
