@@ -23,4 +23,6 @@ Run the Java socket tests and signed APK build. Prove native API success with
 actual foreground/focus/volume changes, not HTTP200 alone. Distinguish Chromium
 mock flows, actual TV behavior, actual iPhone Safari and post-reboot persistence.
 Do not claim a feature tested on one Fire OS works on every TV. Network ADB is
-installation/maintenance only and should be closed after verification.
+installation/maintenance only. The user explicitly requires leaving ADB debugging
+enabled until they personally ask for it to be disabled; do not disable it as
+a cleanup step.

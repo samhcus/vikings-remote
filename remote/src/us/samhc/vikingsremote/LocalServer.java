@@ -102,7 +102,7 @@ public final class LocalServer implements Closeable {
             if(!valid)throw new Problem(401,"Pair this phone with your TV first");
             if(route.equals("/api/forget")){sessions.forget(token);respond(s,200,"application/json","{\"ok\":true}","vr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");return;}
             if(!tv.paired())throw new Problem(401,"Pair this phone with your TV again");
-            if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text","/api/ambient","/api/night","/api/timer","/api/youtube","/api/wake","/api/background/motion").contains(route))throw new Problem(404,"Not found");
+            if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text","/api/ambient","/api/night","/api/timer","/api/youtube","/api/wake","/api/background/motion","/api/apps","/api/apps/action","/api/power").contains(route))throw new Problem(404,"Not found");
             respond(s,200,"application/json",tv.control(route,body),null);
             }
         }catch(Exception e){try{if(!socket.isClosed())respond(socket,e instanceof Problem?((Problem)e).status:503,"application/json","{\"error\":\""+safe(e instanceof Problem?e.getMessage():"TV is not reachable. Turn it on and try again.")+"\"}",null);}catch(Exception ignored){}}finally{if(photoAcquired)photoSlot.release();sockets.remove(socket);try{socket.close();}catch(Exception ignored){}}

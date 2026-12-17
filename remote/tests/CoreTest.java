@@ -105,7 +105,7 @@ public final class CoreTest {
             require(get(port,"attacker.invalid","/style.css?v=clean2").startsWith("HTTP/1.1 403"),"versioned assets retain Host guard");
             require(get(port,host,"/api/key?v=clean2").startsWith("HTTP/1.1 404"),"query normalization never opens API GET");
             require(request(port,host,origin,"/api/key","{}",null).startsWith("HTTP/1.1 401"),"anonymous controls denied");
-            for(String feature:new String[]{"ambient","night","timer","youtube","wake"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
+            for(String feature:new String[]{"ambient","night","timer","youtube","wake","power","apps","apps/action"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
             require(!request(port,host,origin,"/api/status","{}",null).contains("ambientSupported"),"evening metadata requires pairing");
             require(request(port,host,"http://attacker.invalid","/api/pair/start","{}",null).startsWith("HTTP/1.1 403"),"cross-site pairing denied");
             require(request(port,"attacker.invalid",origin,"/api/status","{}",null).startsWith("HTTP/1.1 403"),"DNS rebinding denied");
@@ -118,8 +118,14 @@ public final class CoreTest {
             require(request(port,host,origin,"/api/key","{}",cookie).startsWith("HTTP/1.1 200")&&tv.presses==1,"paired controls accepted");
             require(request(port,host,origin,"/api/key","{\"key\":\"unknown\"}",cookie).startsWith("HTTP/1.1 400"),"gateway error remains a structured response");
             require(request(port,host,origin,"/api/key",String.join("",Collections.nCopies(4097,"x")),cookie).startsWith("HTTP/1.1 413"),"oversize body denied");
+            for(String route:new String[]{"/api/apps","/api/apps/action","/api/power"}){
+                require(request(port,host,"http://attacker.invalid",route,"{}",cookie).startsWith("HTTP/1.1 403"),"new controls retain exact origin");
+                require(request(port,"attacker.invalid",origin,route,"{}",cookie).startsWith("HTTP/1.1 403"),"new controls retain exact host");
+                require(request(port,host,origin,route,"{}",cookie).startsWith("HTTP/1.1 200"),"paired new control dispatches");
+            }
             require(request(port,host,origin,"/api/forget","{}",cookie).startsWith("HTTP/1.1 200"),"forget succeeds");
             require(request(port,host,origin,"/api/key","{}",cookie).startsWith("HTTP/1.1 401"),"forgotten phone denied");
+            for(String route:new String[]{"/api/apps","/api/apps/action","/api/power"})require(request(port,host,origin,route,"{}",cookie).startsWith("HTTP/1.1 401"),"forgotten phone cannot browse or manage apps or power");
             for(int i=0;i<9;i++)request(port,host,origin,"/api/pair/verify","{}",null);
             require(request(port,host,origin,"/api/pair/start","{}",null).startsWith("HTTP/1.1 429"),"pairing throttled");
             System.out.println("Remote core: session persistence/revocation, PIN, CSRF, rebinding, authorization, errors, limits passed");
