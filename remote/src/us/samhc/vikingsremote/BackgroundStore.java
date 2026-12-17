@@ -29,6 +29,16 @@ final class BackgroundStore {
         }
     }
     private static void write(File file,byte[] bytes)throws IOException{try(FileOutputStream out=new FileOutputStream(file)){out.write(bytes);out.getFD().sync();}}
+    // Fire OS's emulated storage allows writes but rejects setLastModified.
+    // The launcher only needs a different cache key, not a timestamp in the future.
+    static void writeChanged(File file,byte[] bytes,long previous)throws IOException{
+        write(file,bytes);long started=System.nanoTime();
+        while(file.lastModified()==previous){
+            if(System.nanoTime()-started>=3500000000L)throw new IOException("Background timestamp did not advance");
+            try{Thread.sleep(50);}catch(InterruptedException error){Thread.currentThread().interrupt();throw new IOException("Background save interrupted",error);}
+            write(file,bytes);
+        }
+    }
     private static void remove(File file)throws IOException{if(file.exists()&&!file.delete())throw new IOException("Background cleanup failed");}
     synchronized void recover()throws IOException{
         if(journal.isFile()){
@@ -77,8 +87,8 @@ final class BackgroundStore {
             for(int i=0;i<targets.length;i++){
                 if(targets[i].exists()){if(!targets[i].isFile())throw new IOException("Unexpected background target");mask|=1<<i;}
                 if(values[i]!=null){
-                    write(stage(i),values[i]);
-                    if(i==1||i==2){long old=targets[i].lastModified();if(old>Long.MAX_VALUE-2000||!stage(i).setLastModified(Math.max(System.currentTimeMillis(),old+2000)))throw new IOException("Background timestamp update failed");}
+                    if(i==1||i==2)writeChanged(stage(i),values[i],targets[i].lastModified());
+                    else write(stage(i),values[i]);
                 }
             }
             write(journalStage,Integer.toString(mask).getBytes(StandardCharsets.US_ASCII));

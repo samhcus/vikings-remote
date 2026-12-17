@@ -25,10 +25,20 @@ public final class PhotoTest {
         recovered.motion();require(recovered.mode().equals("motion")&&text(conf).contains("background=video"),"motion restored");require(text(movie).equals("original video"),"motion video never modified");
         try(java.util.stream.Stream<Path> walk=Files.walk(root)){walk.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.delete(p);}catch(IOException e){throw new RuntimeException(e);}});}
     }
+    static void naturalTimestamp()throws Exception{
+        Path path=Files.createTempFile("raven-no-utime", ".jpg");
+        File stage=new File(path.toString()){@Override public boolean setLastModified(long time){throw new AssertionError("Timestamp permission must not be required");}};
+        long previous=stage.lastModified();BackgroundStore.writeChanged(stage,bytes("first image"),previous);
+        require(stage.lastModified()!=previous&&text(stage).equals("first image"),"cache invalidation uses natural write timestamps");
+        long future=System.currentTimeMillis()+86400000L;
+        BackgroundStore.writeChanged(stage,bytes("replacement image"),future);
+        require(stage.lastModified()<future&&text(stage).equals("replacement image"),"future clock stamp does not force future file metadata");
+        Files.delete(path);
+    }
     public static void main(String[] args)throws Exception{
         require(PhotoRules.dimensions(3840,2160)&&PhotoRules.dimensions(160,90),"bounded valid dimensions");
         for(int[] size:new int[][]{{0,0},{3841,2160},{3840,2161},{100,100},{Integer.MAX_VALUE,Integer.MAX_VALUE},{3840,100}})require(!PhotoRules.dimensions(size[0],size[1]),"invalid image dimensions rejected");
         require(!PhotoRules.jpeg(new byte[]{1,2,3,4}),"non JPEG rejected");require(!PhotoRules.jpeg(new byte[]{(byte)255,(byte)216,0,0}),"truncated JPEG rejected");
-        transaction();System.out.println("Photo policies: bounds, fixed destinations, atomic rollback/recovery, replacement cache invalidation and motion preservation passed");
+        naturalTimestamp();transaction();System.out.println("Photo policies: bounds, fixed destinations, atomic rollback/recovery, replacement cache invalidation and motion preservation passed");
     }
 }
