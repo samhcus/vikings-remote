@@ -14,9 +14,10 @@ public final class TVFeatures implements LocalServer.Gateway {
     private final SharedPreferences prefs;
     private final PhotoBackgrounds backgrounds;
     private final AppCatalog apps;
+    private final KodiTV kodi;
     private final BroadcastReceiver volumeListener=new BroadcastReceiver(){public void onReceive(Context c,Intent i){enforceQuiet();}};
     TVFeatures(Context context,FireTV tv){
-        this.context=context.getApplicationContext();this.tv=tv;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);prefs=context.getSharedPreferences("evening",Context.MODE_PRIVATE);backgrounds=new PhotoBackgrounds(context);apps=new AppCatalog(context);
+        this.context=context.getApplicationContext();this.tv=tv;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);prefs=context.getSharedPreferences("evening",Context.MODE_PRIVATE);backgrounds=new PhotoBackgrounds(context);apps=new AppCatalog(context);kodi=new KodiTV(context);
         this.context.registerReceiver(volumeListener,new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));enforceQuiet();SleepTimer.restore(context);
     }
     public void close(){try{context.unregisterReceiver(volumeListener);}catch(IllegalArgumentException ignored){}}
@@ -42,12 +43,18 @@ public final class TVFeatures implements LocalServer.Gateway {
             return new JSONObject().put("ambientSupported",true).put("night",night).put("nightRestoreVolume",night?percent(prefs.getInt("night_before",0)):JSONObject.NULL)
                 .put("volume",percent(audio.getStreamVolume(AudioManager.STREAM_MUSIC))).put("muted",audio.isStreamMute(AudioManager.STREAM_MUSIC))
                 .put("sleepAt",SleepTimer.deadline(context)).put("serverNow",System.currentTimeMillis()).put("ambient",AmbientActivity.active)
-                .put("background",backgrounds.features()).put("apps",true).put("power",true).put("youtube",smartTube()).put("awake",((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()).toString();
+                .put("channels",kodi.available()).put("background",backgrounds.features()).put("apps",true).put("power",true).put("youtube",smartTube()).put("awake",((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()).toString();
         }catch(JSONException e){return "{}";}
     }
     public void preparePhoto()throws Exception{backgrounds.requireReady();}
     public String photo(byte[] bytes)throws Exception{backgrounds.set(bytes);return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();}
     public String control(String route,String body)throws Exception{
+        if(route.equals("/api/now-playing"))return new JSONObject().put("nowPlaying",kodi.nowPlaying()).toString();
+        if(route.equals("/api/channels"))return kodi.channels().toString();
+        if(route.equals("/api/channel")){
+            JSONObject input;try{input=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Choose a channel.");}
+            return kodi.tune(input).toString();
+        }
         if(route.equals("/api/apps")||route.equals("/api/apps/action")){
             JSONObject input;try{input=new JSONObject(body);}catch(JSONException error){throw new LocalServer.Problem(400,"Invalid command");}
             if(route.equals("/api/apps/action"))apps.action(input.optString("id",""),input.optString("action",""));

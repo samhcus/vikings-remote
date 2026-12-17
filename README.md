@@ -10,13 +10,14 @@ for everyday control.
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
-app settings and Android-confirmed uninstall. More contains the Background picker, app management, Screensaver, Quiet mode
-and Timer. The main Remote stays focused on TV controls and typing. Settings contains
-navigation mode, layout editing and connection help. Hold a control group label
-to rearrange Navigation, Playback and Volume, or use Settings → Edit layout.
+app settings and Android-confirmed uninstall. Bottom tabs switch between Remote and
+Settings. Navigation sits at the bottom of Remote by default for thumb access.
+Settings contains the Background picker, app management, Screensaver, Quiet mode,
+Timer, navigation mode and connection help. Use Settings → Edit layout to
+rearrange Navigation, Playback and Volume. Group labels do not enter editing.
 The order is saved on that phone. Editing does not send TV commands.
 
-<img src="docs/settings.png" width="280" alt="Navigation and layout settings, shown in demo state">
+
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
@@ -51,7 +52,7 @@ TV controls run locally without a separate server:
 - **Faster navigation:** Buttons/Touchpad modes, intentional rapid taps without double-tap magnification, and a shortcut to the existing
   Windows/Chrome Cast receiver.
 
-<img src="docs/evening.png" width="280" alt="More controls shown with demo state">
+
 
 *Phone interface shown with demo state. See verification for device-specific checks.*
 
@@ -84,7 +85,7 @@ the companion stops its server; open Vikings Remote on the TV to start it again.
 
 ## Phone photo backgrounds
 
-On supported Android 7–9 dumbtv installations, open **More → Background → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
+On supported Android 7–9 dumbtv installations, open **Settings → Background → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
 background**. It updates the TV Home background and the manual screensaver.
 **Use motion** restores the existing local video. The screensaver control is
 manual; it does not configure an automatic idle timeout.
@@ -155,3 +156,36 @@ Read [SECURITY.md](SECURITY.md). This project does not promise immunity from
 attacks and does not alter your streaming backend or website services.
 
 MIT licensed. Protocol reference and license acknowledgment: [remote/NOTICE](remote/NOTICE).
+
+
+## Live channel picker and Now Playing
+
+On Remote, **Channels** opens Kodi's guide in a sheet. Choose a named channel
+with the phone's native select control, read current/next programme details and
+press **Watch** to tune. Merely selecting a name does not start playback. The
+compact Now Playing area reflects Kodi's reported player, including paused state;
+it does not claim to monitor Stremio or YouTube. Idle polling never launches Kodi.
+Opening Channels may start Kodi to load its guide. A tune request can take time
+to resolve or fail if a source is unavailable.
+
+This optional feature requires Kodi and an installed PVR guide, such as the
+[Raven-TV guide](https://github.com/samhcus/Raven-TV). Kodi must allow JSON-RPC
+on **loopback only**, port19091. Merge the following into its advancedsettings.xml
+while Kodi is closed; preserve other existing settings:
+
+```xml
+<advancedsettings>
+  <jsonrpc><tcpport>19091</tcpport></jsonrpc>
+  <services>
+    <esenabled>true</esenabled>
+    <esallinterfaces>false</esallinterfaces>
+    <webserver>false</webserver>
+    <zeroconf>false</zeroconf>
+  </services>
+</advancedsettings>
+```
+
+Do not expose this port on the LAN or enable a Kodi web server for this feature.
+The companion uses fixed local methods and current guide IDs, with bounded
+responses. Phone endpoints keep PIN pairing, session authorization and same-origin
+checks; callers cannot submit stream URLs, JSON-RPC methods or filesystem paths.

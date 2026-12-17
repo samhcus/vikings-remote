@@ -7,12 +7,19 @@ let mode='touchpad', requestTail=Promise.resolve();
 let rapidQueue=[], rapidRunning=false, rapidBusy=false;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
-let settingsOpen=false, editing=false, layoutHold=null;
-const defaultGroupOrder=['navigation','playback','volume'];
+let settingsOpen=false, editing=false;
+let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null, nowPlayingLoading=false;
+const defaultGroupOrder=['playback','volume','navigation'];
 let groupOrder=[...defaultGroupOrder];
+const validOrder=saved=>saved&&Array.isArray(saved.order)&&saved.order.length===3&&new Set(saved.order).size===3&&saved.order.every(id=>defaultGroupOrder.includes(id));
 try{
-  const saved=JSON.parse(localStorage.getItem('raven-layout-v1'));
-  if(saved?.version===1&&Array.isArray(saved.order)&&saved.order.length===3&&new Set(saved.order).size===3&&saved.order.every(id=>defaultGroupOrder.includes(id)))groupOrder=saved.order;
+  const saved=JSON.parse(localStorage.getItem('raven-layout-v2'));
+  if(saved?.version===2&&validOrder(saved))groupOrder=saved.order;
+  else {
+    const previous=JSON.parse(localStorage.getItem('raven-layout-v1'));
+    if(previous?.version===1&&validOrder(previous))groupOrder=[...previous.order.filter(id=>id!=='navigation'),'navigation'];
+    localStorage.setItem('raven-layout-v2',JSON.stringify({version:2,order:groupOrder}));
+  }
 }catch{}
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
 function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
@@ -55,36 +62,36 @@ function applyFeatures(raw){
     nightRestoreVolume:number(raw.nightRestoreVolume,0,100),
     volume:number(raw.volume,0,100),muted:raw.muted===true,
     sleepAt:sleepAt===null?0:sleepAt,ambient:raw.ambient===true,
-    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,
+    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,channels:raw.channels===true,
     background:raw.background&&raw.background.supported===true?{supported:true,canChange:raw.background.canChange===true,mode:raw.background.mode==='photo'?'photo':'motion',revision:typeof raw.background.revision==='string'?raw.background.revision:'',motionAvailable:raw.background.motionAvailable===true,reason:typeof raw.background.reason==='string'?raw.background.reason:''}:null,
   };
 }
 function renderPanels(){
-  $('controls').hidden=!paired||settingsOpen||selectedTab!=='remote';
-  $('evening').hidden=!paired||settingsOpen||selectedTab!=='evening';
+  $('controls').hidden=!paired||settingsOpen;
+  $('evening').hidden=!paired||!features;
   $('settings').hidden=!settingsOpen;
-  $('settings-open').setAttribute('aria-expanded',String(settingsOpen));
-  for(const name of ['remote','evening']){
+  for(const name of ['remote','settings']){
     const selected=selectedTab===name;$('tab-'+name).setAttribute('aria-selected',String(selected));$('tab-'+name).tabIndex=selected?0:-1;
   }
 }
 function switchTab(tab,focus=false){
-  endEdit();clearLayoutHold();clearRapid();
-  selectedTab=tab==='evening'&&features?'evening':'remote';renderPanels();
-  held=false;stopHold();cancelGesture();
-  if(focus)$(selectedTab==='remote'?'remote-title':'evening-title').focus({preventScroll:true});
+  endEdit();clearRapid();held=false;stopHold();cancelGesture();
+  $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
+  selectedTab=tab==='settings'?'settings':'remote';settingsOpen=selectedTab==='settings';state();
+  window.scrollTo(0,0);
+  if(focus)$(settingsOpen?'settings-title':'remote-title').focus({preventScroll:true});
 }
 function renderFeatures(){
   const supported=!!features;
-  $('view-tabs').hidden=!paired||!supported||settingsOpen;
+  $('view-tabs').hidden=false;
   $('edit-layout').disabled=!paired||!reachable;
   $('power-tv').hidden=!paired||!features?.power;
   $('power-tv').disabled=!canAct()||rapidRunning||powerPending!==null;
   $('power-tv').setAttribute('aria-label',powerPending===null?(features?.awake?'Sleep TV':'Wake TV'):(powerPending?'Waking TV':'Sleeping TV'));
   $('power-tv').setAttribute('aria-busy',String(powerPending!==null));
-  if(!supported&&selectedTab==='evening')selectedTab='remote';
+
   renderPanels();
-  renderBackground();
+  renderBackground();renderChannels();
   $('remote-volume').textContent=!supported||features.volume===null?'Volume':(features.muted?'Muted':Math.round(features.volume)+'%');
   $('remote-volume').classList.toggle('stale-reading',!reachable);
   if(!supported){renderTimer();return;}
@@ -118,7 +125,7 @@ function state(){
   $('touchpad').tabIndex=paired&&reachable&&!editing?0:-1;
   $('controls').setAttribute('aria-busy',String(busy));
   $('evening').setAttribute('aria-busy',String(busy));
-  if(!reachable||!paired){endEdit();clearLayoutHold();held=false;stopHold();cancelGesture();clearRapid();}
+  if(!reachable||!paired){endEdit();held=false;stopHold();cancelGesture();clearRapid();}
   $('offline-actions').hidden=reachable||settingsOpen;
   renderFeatures();
   $('apps-toggle').disabled=!paired;
@@ -135,18 +142,18 @@ async function performRequest(route,data){
   // The dispatch guard also covers requests queued before editing began.
   if(editing&&route!=='status')throw new Error('Finish arranging controls before using the TV.');
   const photo=route==='background/photo';
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),photo?30000:10000);
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),photo?30000:route==='channels'?20000:10000);
   try{
     const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:photo?data:JSON.stringify(data),credentials:'same-origin',redirect:'error',signal:controller.signal});
     let result;try{result=await response.json();}catch{throw new Error('The TV returned an unreadable response. Try again.');}
     if(!response.ok){
-      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
+      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
-      if(response.status===503){reachable=false;state();}
+      if(response.status===503&&!['channels','channel','now-playing'].includes(route)){reachable=false;state();}
       throw new Error(result.error||'The TV could not complete that action.');
     }
     return result;
-  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){reachable=false;state();throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
+  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){if(!['channels','channel','now-playing'].includes(route)){reachable=false;state();}throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
   finally{clearTimeout(timer);}
 }
 function startCooldown(seconds){
@@ -161,7 +168,7 @@ async function check(silent=false){
   try{
     const s=await api('status');
     if(version!==mutationVersion||busy)return;
-    paired=s.paired===true;reachable=s.reachable===true;applyFeatures(s.features);state();
+    paired=s.paired===true;reachable=s.reachable===true;applyFeatures(s.features);state();refreshNowPlaying();
     if(!silent){if(!reachable)message('Turn on the TV. If it’s asleep off Wi-Fi, use its physical remote.');else message();}
   }catch(e){if(version===mutationVersion){state();message(e.message);}}
   finally{checking=false;}
@@ -257,9 +264,9 @@ pad.addEventListener('keydown',e=>{
   const key={ArrowUp:'dpad_up',ArrowDown:'dpad_down',ArrowLeft:'dpad_left',ArrowRight:'dpad_right',Enter:'select',' ':'select'}[e.key];
   if(key){e.preventDefault();if(!e.repeat)queueRapid('key',{key});}
 });
-for(const tab of ['remote','evening']){
+for(const tab of ['remote','settings']){
   $('tab-'+tab).addEventListener('click',()=>switchTab(tab,true));
-  $('tab-'+tab).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const target=e.key==='Home'?'remote':e.key==='End'?'evening':tab==='remote'?'evening':'remote';switchTab(target);$('tab-'+target).focus();}});
+  $('tab-'+tab).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const target=e.key==='Home'?'remote':e.key==='End'?'settings':tab==='remote'?'settings':'remote';switchTab(target);$('tab-'+target).focus();}});
 }
 $('ambient-toggle').addEventListener('click',()=>command('ambient',{enabled:!features.ambient,motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches},$('ambient-toggle')));
 $('night-toggle').addEventListener('click',()=>command('night',{enabled:!features.night},$('night-toggle')));
@@ -276,8 +283,8 @@ $('power-tv').addEventListener('click',async()=>{
   await command('power',{awake:desired},$('power-tv'));
   powerPending=null;state();check(true);
 });
-document.addEventListener('visibilitychange',()=>{endEdit();clearLayoutHold();state();held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
-window.addEventListener('blur',()=>{clearLayoutHold();held=false;stopHold();cancelGesture();clearRapid();});
+document.addEventListener('visibilitychange',()=>{endEdit();state();held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
+window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
 $('show-code').addEventListener('click',async()=>{
   if(cooldown||busy)return;busy=true;mutationVersion++;state();
   try{await api('pair/start');pairingOpen=true;$('pair-form').hidden=false;message('Enter the four digits shown on the TV.');$('pin').focus();}
@@ -295,7 +302,7 @@ $('keyboard-toggle').addEventListener('click',()=>{if(editing)return;const open=
 $('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
-  try{await api('forget');clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
+  try{await api('forget');nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
   catch(e){message(e.message);}finally{busy=false;state();}
 });
 function validApps(raw){
@@ -508,7 +515,92 @@ $('background-motion').addEventListener('click',async()=>{
 });
 window.addEventListener('pagehide',()=>{if(!photoUploading){clearPhoto();renderBackground();}});
 
-function clearLayoutHold(){clearTimeout(layoutHold);layoutHold=null;}
+function programme(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const text=(value,max)=>typeof value==='string'?value.slice(0,max):'';
+  return {title:text(raw.title,200),plot:text(raw.plot,2400),start:text(raw.start,50),end:text(raw.end,50)};
+}
+function playing(raw){
+  if(!raw||!(raw.channelId===null||(Number.isInteger(raw.channelId)&&raw.channelId>0))||typeof raw.channelName!=='string')return null;
+  return {...programme(raw),channelId:raw.channelId,channelName:raw.channelName.slice(0,100),playing:raw.playing===true};
+}
+function programmeTime(item){
+  const start=new Date(item?.start),end=new Date(item?.end);
+  const time=date=>date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  if(!Number.isFinite(start.getTime()))return '';
+  return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
+}
+function renderChannels(){
+  $('live-tv').hidden=!paired||!features?.channels;
+  $('channels-open').disabled=!canAct()||channelsLoading||channelTuning;
+  $('now-playing').hidden=!nowPlaying;
+  $('now-channel').textContent=nowPlaying?nowPlaying.channelName+(nowPlaying.playing?'':' · Paused'):'';
+  $('now-title').textContent=nowPlaying?.title||'Live TV';
+  $('now-time').textContent=programmeTime(nowPlaying);
+  $('channels-loading').hidden=!channelsLoading&&!channelTuning;
+  $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
+  $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
+  $('channels-error').textContent=channelFailure;
+  $('channels-retry').hidden=!channelFailure||channelsLoading||channelTuning;
+  $('channels-retry').disabled=!paired||!reachable||editing;
+  $('channel-picker').hidden=!channelList.length;
+  $('channel-select').disabled=channelsLoading||channelTuning||!paired||!reachable||editing;
+  const selected=channelList.find(channel=>channel.id===Number($('channel-select').value));
+  $('channel-watch').disabled=!selected||!canAct()||channelsLoading||channelTuning;
+  $('channel-info').hidden=!selected;
+  if(selected){
+    $('channel-programme').textContent=selected.now?.title||'Programme information unavailable';
+    $('channel-time').textContent=programmeTime(selected.now);
+    $('channel-plot').textContent=selected.now?.plot||'';
+    $('channel-next').textContent=selected.next?.title?'Next: '+selected.next.title+(programmeTime(selected.next)?' · '+programmeTime(selected.next):''):'';
+  }
+}
+function closeChannels(){if($('channels-sheet').open)$('channels-sheet').close();}
+async function refreshNowPlaying(){
+  if(nowPlayingLoading||document.hidden||!paired||!reachable||!features?.channels||editing||channelsLoading||channelTuning)return;
+  nowPlayingLoading=true;
+  try{
+    const result=await performRequest('now-playing',{});
+    if(paired){nowPlaying=playing(result.nowPlaying);renderChannels();}
+  }catch{/* Keep remote control independent of a temporarily unavailable Kodi. */}
+  finally{nowPlayingLoading=false;}
+}
+async function loadChannels(){
+  if(!paired||!reachable||editing||channelsLoading||channelTuning)return;
+  channelsLoading=true;channelFailure='';renderChannels();
+  try{
+    const result=await performRequest('channels',{}),seen=new Set();
+    if(!Array.isArray(result.channels))throw new Error('Kodi returned an unreadable guide.');
+    channelList=result.channels.slice(0,128).filter(channel=>channel&&Number.isInteger(channel.id)&&channel.id>0&&typeof channel.name==='string'&&channel.name.trim()&&!seen.has(channel.id)&&seen.add(channel.id)).map(channel=>({id:channel.id,name:channel.name.slice(0,100),now:programme(channel.now),next:programme(channel.next)}));
+    if(!channelList.length)throw new Error('Kodi’s guide is still loading. Try again shortly.');
+    nowPlaying=playing(result.nowPlaying);
+    const previous=$('channel-select').value;$('channel-select').replaceChildren(new Option('Choose a channel',''));
+    for(const channel of channelList)$('channel-select').add(new Option(channel.name,String(channel.id)));
+    const selected=channelList.find(channel=>channel.id===nowPlaying?.channelId)||channelList.find(channel=>String(channel.id)===previous);
+    if(selected)$('channel-select').value=String(selected.id);
+  }catch(error){channelFailure=error.message;}
+  finally{channelsLoading=false;renderChannels();}
+}
+$('channels-open').addEventListener('click',()=>{
+  if(!canAct())return;
+  $('channels-sheet').showModal();loadChannels();
+});
+$('channels-close').addEventListener('click',()=>closeChannels());
+$('channels-sheet').addEventListener('close',()=>{if(!$('controls').hidden)$('channels-open').focus({preventScroll:true});});
+$('channels-retry').addEventListener('click',loadChannels);
+$('channel-select').addEventListener('change',renderChannels);
+$('channel-watch').addEventListener('click',async()=>{
+  const selected=channelList.find(channel=>channel.id===Number($('channel-select').value));
+  if(!selected||!canAct()||channelTuning)return;
+  channelTuning=true;channelFailure='';renderChannels();
+  try{
+    const result=await api('channel',{id:selected.id});
+    nowPlaying=playing(result.nowPlaying);
+    if(nowPlaying?.channelId===selected.id){closeChannels();switchTab('remote');}
+    else channelFailure='Channel requested. Playback is starting; check the TV.';
+  }catch(error){channelFailure=error.message;}
+  finally{channelTuning=false;renderChannels();refreshNowPlaying();}
+});
 function renderGroupOrder(){
   for(const [index,id] of groupOrder.entries()){
     const group=document.querySelector('[data-group="'+id+'"]');
@@ -517,59 +609,32 @@ function renderGroupOrder(){
     group.querySelector('[data-move="1"]').disabled=index===groupOrder.length-1;
   }
 }
-function saveGroupOrder(){try{localStorage.setItem('raven-layout-v1',JSON.stringify({version:1,order:groupOrder}));}catch{$('layout-announcement').textContent='Layout changed for this visit. This browser could not save it.';}}
+function saveGroupOrder(){try{localStorage.setItem('raven-layout-v2',JSON.stringify({version:2,order:groupOrder}));}catch{$('layout-announcement').textContent='Layout changed for this visit. This browser could not save it.';}}
 function endEdit(){
-  editing=false;clearLayoutHold();
+  editing=false;
   $('controls').classList.remove('editing');$('layout-toolbar').hidden=true;
   document.querySelectorAll('.group-moves').forEach(element=>element.hidden=true);
-  document.querySelectorAll('.group-handle').forEach(button=>button.setAttribute('aria-pressed','false'));
 }
 function beginEdit(){
   if(!paired||!reachable)return;
-  held=false;stopHold();cancelGesture();clearRapid();clearLayoutHold();
+  held=false;stopHold();cancelGesture();clearRapid();
   $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
   settingsOpen=false;selectedTab='remote';editing=true;
   $('controls').classList.add('editing');$('layout-toolbar').hidden=false;
   document.querySelectorAll('.group-moves').forEach(element=>element.hidden=false);
-  document.querySelectorAll('.group-handle').forEach(button=>button.setAttribute('aria-pressed','true'));
   $('layout-announcement').textContent='Editing layout. Use Move up and Move down to arrange the three groups. TV controls are paused.';
   renderGroupOrder();state();$('layout-done').focus({preventScroll:true});
 }
-function showSettings(open){
-  endEdit();clearLayoutHold();held=false;stopHold();cancelGesture();clearRapid();
-  $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
-  settingsOpen=open;state();
-  $(open?'settings-title':'settings-open').focus({preventScroll:true});
-}
-$('settings-open').addEventListener('click',()=>showSettings(!settingsOpen));
-$('settings-back').addEventListener('click',()=>showSettings(false));
 $('edit-layout').addEventListener('click',beginEdit);
-$('layout-done').addEventListener('click',()=>{endEdit();state();document.querySelector('.group-handle').focus({preventScroll:true});});
-$('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Navigation, Playback, Volume.';});
-for(const handle of document.querySelectorAll('.group-handle')){
-  let start=null,suppressClick=false;
-  handle.setAttribute('aria-pressed','false');
-  handle.addEventListener('pointerdown',event=>{
-    if(editing||!paired||!reachable||event.isPrimary===false||event.button!==0)return;
-    clearLayoutHold();start={x:event.clientX,y:event.clientY,id:event.pointerId};
-    handle.setPointerCapture(event.pointerId);
-    layoutHold=setTimeout(()=>{suppressClick=true;start=null;beginEdit();},550);
-  });
-  handle.addEventListener('pointermove',event=>{if(start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>8){clearLayoutHold();start=null;}});
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(event,()=>{clearLayoutHold();start=null;});
-  handle.addEventListener('click',event=>{
-    if(suppressClick){suppressClick=false;event.preventDefault();event.stopPropagation();return;}
-    if(event.detail===0&&!editing)beginEdit();
-  });
-  handle.addEventListener('contextmenu',event=>event.preventDefault());
-}
+$('layout-done').addEventListener('click',()=>{endEdit();state();$('tab-remote').focus({preventScroll:true});});
+$('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Playback, Volume, Navigation.';});
 for(const button of document.querySelectorAll('[data-move]'))button.addEventListener('click',()=>{
   if(!editing)return;
   const group=button.closest('[data-group]'),from=groupOrder.indexOf(group.dataset.group),to=from+Number(button.dataset.move);
   if(to<0||to>=groupOrder.length)return;
   [groupOrder[from],groupOrder[to]]=[groupOrder[to],groupOrder[from]];
   renderGroupOrder();saveGroupOrder();
-  const label=group.querySelector('.group-handle').textContent.trim().replace('⠿','').trim();
+  const label=group.querySelector('.group-label').textContent.trim();
   $('layout-announcement').textContent=label+' moved to position '+(to+1)+' of 3.';
   // Keep focus visible when the move reaches an edge and disables its button.
   const target=button.disabled?group.querySelector('[data-move="'+(-Number(button.dataset.move))+'"]'):button;
@@ -578,3 +643,4 @@ for(const button of document.querySelectorAll('[data-move]'))button.addEventList
 renderGroupOrder();navigationMode(mode);check();
 setInterval(()=>{if(!document.hidden)renderTimer();},1000);
 setInterval(()=>{if(!document.hidden)check(true);},15000);
+setInterval(refreshNowPlaying,15000);
