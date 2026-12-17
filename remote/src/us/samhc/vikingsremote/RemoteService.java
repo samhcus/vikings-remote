@@ -29,7 +29,7 @@ public final class RemoteService extends Service {
                 for(String file:new String[]{"index.html","style.css","app.js","icon.svg","apple-touch-icon.png","app.webmanifest"}){
                     try(InputStream in=getAssets().open(file)){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);assets.put(file.equals("index.html")?"/":"/"+file,out.toByteArray());}
                 }
-                synchronized(this){if(destroyed)return;server=new LocalServer(8765,new FireTV(getSharedPreferences("fire_tv",MODE_PRIVATE),getPackageManager().getLaunchIntentForPackage("tv.dumbtv.home")!=null),sessions,assets);}
+                synchronized(this){if(destroyed)return;server=new LocalServer(8765,new FireTV(getSharedPreferences("fire_tv",MODE_PRIVATE),getPackageManager().getLeanbackLaunchIntentForPackage("tv.dumbtv.home")!=null),sessions,assets);}
                 state="Ready on your home network";server.run();
             }catch(Exception e){state="Remote stopped. Reopen this app to try again.";stopSelf();}
         },"vikings-remote").start();
