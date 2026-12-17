@@ -14,6 +14,8 @@ public final class KodiWireTest {
         require(KodiWire.frame(stream).equals(first),"escaped strings and Unicode preserved");
         require(KodiWire.frame(stream).equals(second),"concatenated notification and response framed separately");
         rejected("{\"id\":42");rejected("not JSON");
+        try{KodiWire.frame(new StringReader("{}"),System.nanoTime()-1);throw new AssertionError("expired deadline accepted");}
+        catch(java.net.SocketTimeoutException expected){}
         StringBuilder large=new StringBuilder();for(int i=0;i<KodiWire.MAX_CHARS;i++)large.append(' ');
         rejected(large.toString()+"{}");
         large.setLength(0);large.append("{\"label\":\"");for(int i=0;i<KodiWire.MAX_CHARS;i++)large.append('x');

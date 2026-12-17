@@ -515,6 +515,7 @@ $('background-motion').addEventListener('click',async()=>{
 });
 window.addEventListener('pagehide',()=>{if(!photoUploading){clearPhoto();renderBackground();}});
 
+let channelNotice='';
 function programme(raw){
   if(!raw||typeof raw!=='object')return null;
   const text=(value,max)=>typeof value==='string'?value.slice(0,max):'';
@@ -541,6 +542,7 @@ function renderChannels(){
   $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
   $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
   $('channels-error').textContent=channelFailure;
+  $('channels-notice').textContent=channelNotice;$('channels-notice').hidden=!channelNotice;
   $('channels-retry').hidden=!channelFailure||channelsLoading||channelTuning;
   $('channels-retry').disabled=!paired||!reachable||editing;
   $('channel-picker').hidden=!channelList.length;
@@ -588,16 +590,16 @@ $('channels-open').addEventListener('click',()=>{
 $('channels-close').addEventListener('click',()=>closeChannels());
 $('channels-sheet').addEventListener('close',()=>{if(!$('controls').hidden)$('channels-open').focus({preventScroll:true});});
 $('channels-retry').addEventListener('click',loadChannels);
-$('channel-select').addEventListener('change',renderChannels);
+$('channel-select').addEventListener('change',()=>{channelNotice='';renderChannels();});
 $('channel-watch').addEventListener('click',async()=>{
   const selected=channelList.find(channel=>channel.id===Number($('channel-select').value));
   if(!selected||!canAct()||channelTuning)return;
-  channelTuning=true;channelFailure='';renderChannels();
+  channelTuning=true;channelFailure='';channelNotice='';renderChannels();
   try{
     const result=await api('channel',{id:selected.id});
     nowPlaying=playing(result.nowPlaying);
     if(nowPlaying?.channelId===selected.id){closeChannels();switchTab('remote');}
-    else channelFailure='Channel requested. Playback is starting; check the TV.';
+    else channelNotice='Channel requested. Playback is starting; check the TV.';
   }catch(error){channelFailure=error.message;}
   finally{channelTuning=false;renderChannels();refreshNowPlaying();}
 });
