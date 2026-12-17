@@ -20,7 +20,7 @@ async function api(route,data={}){
     const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin',signal:controller.signal});
     let result;try{result=await response.json();}catch{throw new Error('The TV returned an unreadable response. Try again.');}
     if(!response.ok){
-      if(response.status===401){paired=false;state();}
+      if(response.status===401){paired=false;pairingOpen=false;$("pair-form").hidden=true;state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
       if(response.status===503){reachable=false;state();}
       throw new Error(result.error||'The TV could not complete that action.');

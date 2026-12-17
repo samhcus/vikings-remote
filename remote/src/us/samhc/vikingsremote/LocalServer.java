@@ -66,7 +66,7 @@ public final class LocalServer implements Closeable {
             if(!expected.equals(host))throw new Problem(403,"Open the address shown on your TV");
             if(headers.containsKey("transfer-encoding"))throw new Problem(400,"Unsupported request framing");
             if(first[0].equals("GET")&&assets.containsKey(first[1])){
-                byte[] data=assets.get(first[1]);String type=first[1].endsWith(".css")?"text/css":first[1].endsWith(".js")?"text/javascript":first[1].endsWith(".svg")?"image/svg+xml":first[1].endsWith(".webmanifest")?"application/manifest+json":"text/html";
+                byte[] data=assets.get(first[1]);String type=first[1].endsWith(".css")?"text/css":first[1].endsWith(".js")?"text/javascript":first[1].endsWith(".svg")?"image/svg+xml":first[1].endsWith(".png")?"image/png":first[1].endsWith(".webmanifest")?"application/manifest+json":"text/html";
                 respond(s,200,type,data,null);return;
             }
             if(!first[0].equals("POST")||!first[1].startsWith("/api/"))throw new Problem(404,"Not found");
@@ -83,8 +83,9 @@ public final class LocalServer implements Closeable {
             if(route.equals("/api/pair/verify")){
                 pairingLimit();if(!tv.verifyPin(body))throw new Problem(400,"That code was not accepted. Show a new code and try again.");
                 String key=sessions.issue();respond(s,200,"application/json","{\"ok\":true}","vr_session="+key+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");return;}
-            if(!valid||!tv.paired())throw new Problem(401,"Pair this phone with your TV first");
+            if(!valid)throw new Problem(401,"Pair this phone with your TV first");
             if(route.equals("/api/forget")){sessions.forget(token);respond(s,200,"application/json","{\"ok\":true}","vr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");return;}
+            if(!tv.paired())throw new Problem(401,"Pair this phone with your TV again");
             if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text").contains(route))throw new Problem(404,"Not found");
             respond(s,200,"application/json",tv.control(route,body),null);
             }
