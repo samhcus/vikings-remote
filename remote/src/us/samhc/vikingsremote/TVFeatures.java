@@ -40,6 +40,13 @@ public final class TVFeatures implements LocalServer.Gateway {
         }catch(JSONException e){return "{}";}
     }
     public String control(String route,String body)throws Exception{
+        if(route.equals("/api/app")){
+            JSONObject shortcut;try{shortcut=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
+            if(shortcut.optString("app","").equals("library")){
+                context.startActivity(new Intent(context,LibraryActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
+            }
+        }
         if(!route.equals("/api/ambient")&&!route.equals("/api/night")&&!route.equals("/api/timer")&&!route.equals("/api/youtube")&&!route.equals("/api/wake"))return tv.control(route,body);
         JSONObject input;try{input=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
         if(route.equals("/api/night")){
