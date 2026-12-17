@@ -12,9 +12,11 @@ public final class TVFeatures implements LocalServer.Gateway {
     private final FireTV tv;
     private final AudioManager audio;
     private final SharedPreferences prefs;
+    private final PhotoBackgrounds backgrounds;
+    private final AppCatalog apps;
     private final BroadcastReceiver volumeListener=new BroadcastReceiver(){public void onReceive(Context c,Intent i){enforceQuiet();}};
     TVFeatures(Context context,FireTV tv){
-        this.context=context.getApplicationContext();this.tv=tv;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);prefs=context.getSharedPreferences("evening",Context.MODE_PRIVATE);
+        this.context=context.getApplicationContext();this.tv=tv;audio=(AudioManager)context.getSystemService(Context.AUDIO_SERVICE);prefs=context.getSharedPreferences("evening",Context.MODE_PRIVATE);backgrounds=new PhotoBackgrounds(context);apps=new AppCatalog(context);
         this.context.registerReceiver(volumeListener,new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));enforceQuiet();SleepTimer.restore(context);
     }
     public void close(){try{context.unregisterReceiver(volumeListener);}catch(IllegalArgumentException ignored){}}
@@ -40,10 +42,32 @@ public final class TVFeatures implements LocalServer.Gateway {
             return new JSONObject().put("ambientSupported",true).put("night",night).put("nightRestoreVolume",night?percent(prefs.getInt("night_before",0)):JSONObject.NULL)
                 .put("volume",percent(audio.getStreamVolume(AudioManager.STREAM_MUSIC))).put("muted",audio.isStreamMute(AudioManager.STREAM_MUSIC))
                 .put("sleepAt",SleepTimer.deadline(context)).put("serverNow",System.currentTimeMillis()).put("ambient",AmbientActivity.active)
-                .put("youtube",smartTube()).put("awake",((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()).toString();
+                .put("background",backgrounds.features()).put("apps",true).put("power",true).put("youtube",smartTube()).put("awake",((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()).toString();
         }catch(JSONException e){return "{}";}
     }
+    public void preparePhoto()throws Exception{backgrounds.requireReady();}
+    public String photo(byte[] bytes)throws Exception{backgrounds.set(bytes);return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();}
     public String control(String route,String body)throws Exception{
+        if(route.equals("/api/apps")||route.equals("/api/apps/action")){
+            JSONObject input;try{input=new JSONObject(body);}catch(JSONException error){throw new LocalServer.Problem(400,"Invalid command");}
+            if(route.equals("/api/apps/action"))apps.action(input.optString("id",""),input.optString("action",""));
+            return new JSONObject().put("ok",true).put("apps",apps.list()).put("features",new JSONObject(features())).toString();
+        }
+        if(route.equals("/api/power")){
+            JSONObject input;try{input=new JSONObject(body);}catch(JSONException error){throw new LocalServer.Problem(400,"Invalid command");}
+            if(!input.has("awake")||!(input.get("awake") instanceof Boolean))throw new LocalServer.Problem(400,"Choose wake or sleep.");
+            boolean awake=input.getBoolean("awake");PowerManager power=(PowerManager)context.getSystemService(Context.POWER_SERVICE);
+            if(awake!=power.isInteractive()){
+                if(awake)WakeActivity.wake(context);else tv.control("/api/key","{\"key\":\"sleep\"}");
+                for(int i=0;i<(awake?100:40)&&awake!=power.isInteractive();i++)Thread.sleep(50);
+                if(awake!=power.isInteractive())throw new LocalServer.Problem(409,awake?"Use the physical remote to wake this TV.":"The TV has not entered standby. Try again.");
+            }
+            return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
+        }
+        if(route.equals("/api/background/motion")){
+            try{new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
+            backgrounds.motion();return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
+        }
         if(route.equals("/api/app")){
             JSONObject shortcut;try{shortcut=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
             if(shortcut.optString("app","").equals("library")){

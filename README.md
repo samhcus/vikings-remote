@@ -8,8 +8,10 @@ App Store account, subscription, ads, analytics, root, or network ADB is needed
 for everyday control.
 
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
-phone keyboard and shortcuts for Stremio, SmartTube, AirPlay and the TV home.
-The app library is also available directly from the phone.
+phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
+The phone’s Apps sheet lists installed TV apps, with search, direct launch,
+app settings and Android-confirmed uninstall. More contains the Background picker, app management, Screensaver, Quiet mode
+and Timer. The main Remote stays focused on TV controls and typing.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
@@ -19,14 +21,18 @@ It uses the TV's native PIN-paired remote API rather than developer input contro
 
 ## TV controls
 
-Version 0.2 adds TV controls without a new server:
+TV controls run locally without a separate server:
 
-- **Art mode:** silent, looping local artwork behind a large clock.
+- **Screensaver:** show or close silent local scenery or your selected photo behind a clock.
   Opening it requests playback pause; Back, OK or a direction returns home.
-- **App library:** open installed apps, browse the existing Flicky app store, and
-  hold OK or press Menu for app details or Android-confirmed removal. System
-  apps and the launcher are excluded from the library.
-- **Power:** put the TV in standby and wake it while its network remains available.
+- **Apps:** browse and filter actual installed TV apps on the phone, open them,
+  and use each app’s actions for settings or **Uninstall on TV**. Removal still
+  requires Android’s TV confirmation. **Get apps** opens the existing Flicky
+  store when installed. The TV library remains available too. System apps,
+  the remote itself and the launcher are excluded.
+- **Power:** a compact header button puts the TV in standby or wakes it while
+  its network remains available. The control waits for confirmed TV state;
+  sleep and wake requests are explicit, not blind toggles.
   It cannot turn on an unplugged TV or reach a TV that shuts off Wi-Fi.
 - **Quiet mode:** caps media volume at 12% without raising an already quiet TV.
   Turning it off restores the saved previous level. It is a volume limit, not
@@ -34,9 +40,6 @@ Version 0.2 adds TV controls without a new server:
 - **Sleep timer:** a real TV-owned 15/30/60/90-minute deadline, replaceable and
   cancellable from the phone. It requests pause and sleep when due; future
   deadlines survive restarts, expired deadlines do not put a newly booted TV to sleep.
-- **YouTube handoff:** paste a YouTube video link and open it in the existing
-  SmartTube app. Tracking/redirect parameters are discarded; arbitrary websites
-  are never fetched or proxied by the companion.
 - **Faster navigation:** Buttons/Touchpad modes, intentional rapid taps without double-tap magnification, and a shortcut to the existing
   Windows/Chrome Cast receiver.
 
@@ -67,17 +70,37 @@ cannot run this server; use the physical remote if standby disconnects Wi-Fi.
 The native API may not support every control on older firmware. Force-stopping
 the companion stops its server; open Vikings Remote on the TV to start it again.
 
-## Custom artwork
+## Phone photo backgrounds
+
+On supported Android 7–9 dumbtv installations, open **More → Background → Choose photo**. The phone previews a centered 16:9 crop before you tap **Set
+background**. It updates the TV Home background and the manual screensaver.
+**Use motion** restores the existing local video. The screensaver control is
+manual; it does not configure an automatic idle timeout.
+
+On the TV, first open **Apps → Remote settings → Allow photo backgrounds**.
+Android storage permission is needed to update dumbtv’s fixed background files;
+it is offered only through Android 9. Other launchers and newer scoped-storage
+versions are not supported by this feature. Existing wallpaper collections must
+be changed to a single wallpaper in the launcher first.
+
+Photos travel directly from the phone to the TV. The browser prepares a JPEG
+(up to 3840 × 2160, 6 MiB), and the TV validates and reencodes it to remove
+original metadata. Original filenames are not saved. At most one selected
+photo is retained locally, including while motion is active; replacement
+overwrites it. There is no gallery or photo-download endpoint. HEIC support
+depends on the phone browser; choose JPEG or PNG if it cannot open the photo.
+
+## Local motion files
 
 The companion reads optional `background.mp4` and `background.jpg` from its
 Android external files folder. The JPEG appears while video prepares and is
 used for reduced motion. Video loops silently and its decoder is released
-when leaving art mode. No artwork is fetched from the Internet by the app.
+when leaving the screensaver. No artwork is fetched from the Internet by the app.
 The bundled Norse picture remains a fallback for installations without local art.
 
 Third-party show/game artwork is not included or relicensed in this repository.
-Use artwork you are entitled to display. Launcher backgrounds are configured
-separately; the companion does not silently replace your launcher.
+Use artwork you are entitled to display. Outside the explicit phone-photo action, launcher backgrounds remain managed
+by the launcher. Original local motion files are preserved.
 
 ## Build
 
@@ -90,7 +113,7 @@ export REMOTE_KEYSTORE=/private/path/signing.p12
 ./remote/build.sh
 ```
 
-The build first runs the real socket/session security tests, then compiles,
+The build first runs the real socket/session and background-recovery tests, then compiles,
 signs, verifies and hashes `remote/build/vikings-remote.apk`. Keep the signing
 identity private and stable for updates. CI uses repo secrets
 `REMOTE_KEYSTORE_B64` (base64 PKCS12) and `REMOTE_KEYSTORE_PASS`. Pull requests
@@ -106,16 +129,17 @@ flowchart LR
 ```
 
 - Only private/loopback client addresses are accepted. Raw-IP Host and exact
-  Origin checks, JSON-only POSTs and no CORS block cross-site/rebinding requests.
+  Origin checks, typed POSTs and no CORS block cross-site/rebinding requests.
 - A physical TV PIN grants an opaque browser session. Only its hash is stored;
   the native TV token and public-key pin stay in Android-private storage.
 - Bounded workers, request sizes and timeouts; pairing rate limit; fixed
-  loopback destinations; explicit command/app allowlists. No shell or file API.
+  loopback destinations; explicit command/app allowlists. No shell or arbitrary
+  file API. Photo uploads use fixed destinations with staged writes and recovery.
 - Plain HTTP on trusted home Wi-Fi is an explicit limitation: it is not encrypted
   from the iPhone to the TV. Never port-forward 8765 or use it on untrusted Wi-Fi.
   The native TV hop is separate TLS with trust established on PIN pairing.
 
 Read [SECURITY.md](SECURITY.md). This project does not promise immunity from
-attacks and does not alter your streaming backend, launcher or website services.
+attacks and does not alter your streaming backend or website services.
 
 MIT licensed. Protocol reference and license acknowledgment: [remote/NOTICE](remote/NOTICE).

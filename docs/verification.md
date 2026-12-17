@@ -156,3 +156,109 @@ connection to5555 failed while8765 remained available; the paired status and
 native Home command still succeeded. The TV reported awake, quiet mode off and
 no test timer remaining. Physical iPhone Safari/home-screen acceptance and
 long-term unattended endurance remain separate checks.
+
+## Phone background candidate, 0.3.0
+
+The initial photo-background candidate was prepared on `feature/photo-backgrounds`
+before TV installation. The later hardware results below supersede those gates. Signed CI
+[49982868506](https://github.com/samhcus/vikings-remote/actions/runs/49982868506)
+passed the Java socket, image-policy and transaction checks and built the APK.
+The first candidate build exposed an omitted test dependency in the standalone
+workflow compile list; that list now includes the photo policy/store tests.
+
+Regression cases cover authorization before body allocation, exact Host and
+Origin, 6 MiB limits, MIME enforcement, one upload in flight, ordinary control
+during a stalled upload, reset revocation after body acceptance, and no photo
+GET route. File tests cover replacement cache invalidation, unrelated launcher
+settings, injected partial-commit rollback, process-interruption recovery and
+preservation of original motion bytes.
+
+Chromium with mocked TV responses exercised the 320/390px layouts, raster
+rejection, centered 16:9 preparation without upscaling, preview/upload byte
+identity, explicit Set only, cancel, replacement, motion restore, unavailable
+permission, older APK, offline/uncertain upload results and serialized requests.
+This does not establish iPhone Safari/HEIC behavior or actual TV file access.
+
+Independent security review found no blocking upload or recovery issue. A
+focused independent UX review found a keyboard-focus loss after successful
+upload; focus now returns to Choose photo after photo/motion completion.
+
+Initial gates at that stage (resolved by the later hardware checks): install
+the stable-signed candidate with ADB temporarily
+available, grant storage access, prove actual Home and screensaver photo
+replacement/refresh, preserve the foreground app, restore cinematic motion,
+and verify restart persistence. The owner now explicitly requires leaving ADB
+debugging enabled until they ask for it to be disabled; this supersedes the
+earlier automatic closure plan.
+
+## Integrated phone controls candidate
+
+The candidate now replaces the power row with a44px header action and puts
+Apps, Keyboard and Photos on the main remote. The YouTube URL form is removed.
+The phone app catalog uses installed launchable user apps; app actions are
+fixed Open/Details/Uninstall with confirmation on the TV. Explicit power
+requests wait for the requested PowerManager state before reporting success.
+Signed native CI49984132709 and PR CI49984142103 passed for55536d9.
+
+Chromium checks at320/390/1280px covered power pending/confirmed/409/offline/
+unknown state, catalog loading/filter/no results/retry, open/details/uninstall
+without optimistic removal, native dialog focus/Escape, old-APK fallback,
+Photos entry/picker/preview/explicit upload,401 closing the modal, rapid
+navigation and no double-tap magnification. Requests remained serialized.
+Screenshots use representative demo apps and connection state. Independent
+security review found no blocker in the installed-package or power boundaries.
+
+At that initial check, TV installation was pending. The TV-hosted old remote was reached
+and its paired status succeeded; it reports no photo feature. ADB was not
+reachable from either WSL or Windows. The owner was asked to enable it; no
+ADB setting was changed. Leave debugging enabled until the owner says otherwise.
+The source/browser results do not establish native app launch/management,
+photo rendering, standby/wake endurance, reboot survival or physical Safari
+behavior for this candidate.
+
+## Fire OS storage correction and owner acceptance
+
+Actual TV testing exposed a507 save error: Fire OS25 permits the file writes
+but rejects `File.setLastModified` on emulated storage. Diagnostic logs isolated
+that call. Runtime230bbec instead writes/fsyncs fixed stage files and, only on
+a cache-key collision, waits within a bounded budget for natural write times
+to differ. It needs no timestamp-setting permission. The existing private
+journal, rollback and metadata-removing JPEG reencode remain. CI49989939113
+and the added natural/future-timestamp regressions passed; independent review
+found no blocker.
+
+On this Toshiba, the browser picker, preview and explicit Set action changed
+the actual Home background. Rapid replacements succeeded; Home and native
+screensaver photo rendering were observed after first-frame readiness. An
+upload while Stremio was open preserved its foreground activity. Stored
+Home/companion JPEGs matched and had no original EXIF. Invalid dimensions
+returned413 while preserving the selected revision. A full reboot retained
+the photo and browser pairing, started the service and custom Home, and kept
+ADB enabled. The owner independently confirmed an iPhone gallery photo
+appeared on the TV. Original motion files retained their exact hashes; actual
+changing video frames were checked on Home and the native screensaver after
+restoration. Synthetic test photos were removed before owner selection.
+
+Installed-app launching reached Stremio; Details opened Fire TV Applications
+settings, and Uninstall opened Android's confirmation. Cancelling retained
+the test app. Browser Sleep/Wake produced Standby/Connected and Android
+PowerManager Asleep/Awake respectively. This is a bounded cycle check, not
+a long-term endurance or every-app compatibility claim.
+
+Owner UX refinement: Background and app management belong under More. The
+main Remote now contains only core TV controls and Keyboard. Focused320/390px
+checks and independent UX review passed for this revised layout.
+
+## Installed More layout
+
+Stable CI[49992858875](https://github.com/samhcus/vikings-remote/actions/runs/49992858875)
+passed for0a7902d. Its exact signed APK was installed and read back from the TV:
+SHA256 `e8f2ebf9d3fc1dda82562bbc66c872760bfba782aaf9677007181b1fef1a5bf4`.
+The live TV-hosted browser confirmed no Photos/Apps utility buttons on Remote,
+Keyboard still present, More → Background available, and Browse apps returning
+focus correctly. The owner's selected photo and pairing survived the update.
+Source documents added after this build do not alter its packaged runtime tree.
+
+No assertion of universal compatibility, long-term standby endurance or owner
+approval of every control is made. ADB remains enabled by explicit owner
+instruction.
