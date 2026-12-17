@@ -183,7 +183,8 @@ Independent security review found no blocking upload or recovery issue. A
 focused independent UX review found a keyboard-focus loss after successful
 upload; focus now returns to Choose photo after photo/motion completion.
 
-Still required: install the stable-signed candidate with ADB temporarily
+Initial gates at that stage (resolved by the later hardware checks): install
+the stable-signed candidate with ADB temporarily
 available, grant storage access, prove actual Home and screensaver photo
 replacement/refresh, preserve the foreground app, restore cinematic motion,
 and verify restart persistence. The owner now explicitly requires leaving ADB
@@ -247,3 +248,17 @@ a long-term endurance or every-app compatibility claim.
 Owner UX refinement: Background and app management belong under More. The
 main Remote now contains only core TV controls and Keyboard. Focused320/390px
 checks and independent UX review passed for this revised layout.
+
+## Installed More layout
+
+Stable CI[49992858875](https://github.com/samhcus/vikings-remote/actions/runs/49992858875)
+passed for0a7902d. Its exact signed APK was installed and read back from the TV:
+SHA256 `e8f2ebf9d3fc1dda82562bbc66c872760bfba782aaf9677007181b1fef1a5bf4`.
+The live TV-hosted browser confirmed no Photos/Apps utility buttons on Remote,
+Keyboard still present, More → Background available, and Browse apps returning
+focus correctly. The owner's selected photo and pairing survived the update.
+Source documents added after this build do not alter its packaged runtime tree.
+
+No assertion of universal compatibility, long-term standby endurance or owner
+approval of every control is made. ADB remains enabled by explicit owner
+instruction.
