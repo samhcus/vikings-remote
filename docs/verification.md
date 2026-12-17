@@ -262,3 +262,26 @@ Source documents added after this build do not alter its packaged runtime tree.
 No assertion of universal compatibility, long-term standby endurance or owner
 approval of every control is made. ADB remains enabled by explicit owner
 instruction.
+
+
+## Compact remote 0.4.0
+
+Signed workflow 50099069202 built source cc67a20. The installed APK has SHA256
+`7bd548d1483c99be1e372444ae53c6810aecae52dee68792bbcf603222467e38`
+and the same public signing certificate as 0.3.0. Installation preserved pairing
+and the background mode/revision. TV-served HTML, CSS and JavaScript bytes match
+the signed artifact.
+
+Chromium checks at 320×568 and 390×844 passed layout, Settings, hold-to-edit,
+reordering, persistence, button navigation and Background under More. Editing
+sent no TV commands. Directional buttons are at least 44px. Independent design
+and UX reviews passed after the small-screen target-size fix.
+
+Tests against the actual TV-hosted page passed Settings, editing and navigation
+mode. Pressing Down moved the Kodi programme selection. Public screenshots use
+synthetic demo state. Physical iPhone Safari acceptance and the final update
+restart check are separate gates.
+
+Generic model profiles, the reversible setup CLI and the Kodi guide now belong
+to the public Raven-TV repository. Generated playlists, bearer URLs, personal
+pictures and VPS configuration are excluded from that public toolkit.

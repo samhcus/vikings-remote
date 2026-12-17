@@ -15,6 +15,8 @@ and Timer. The main Remote stays focused on TV controls and typing. Settings con
 navigation mode, layout editing and connection help. Hold a control group label
 to rearrange Navigation, Playback and Volume, or use Settings → Edit layout.
 The order is saved on that phone. Editing does not send TV commands.
+
+<img src="docs/settings.png" width="280" alt="Navigation and layout settings, shown in demo state">
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
