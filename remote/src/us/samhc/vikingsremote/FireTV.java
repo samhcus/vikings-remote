@@ -38,7 +38,8 @@ public final class FireTV implements LocalServer.Gateway {
         }},new SecureRandom());tls=context.getSocketFactory();
     }
     private static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.US,"%02x",b&255));return s.toString();}
-    private boolean listening(int port){try(Socket s=new Socket()){s.connect(new InetSocketAddress("127.0.0.1",port),700);return true;}catch(IOException e){return false;}}
+    private boolean listening(int port){return listening(port,700);}
+    private boolean listening(int port,int timeout){try(Socket s=new Socket()){s.connect(new InetSocketAddress("127.0.0.1",port),timeout);return true;}catch(IOException e){return false;}}
     public boolean reachable(){return listening(8080)||listening(8009);}
     public boolean paired(){return !prefs.getString("tv_token","").isEmpty();}
     private synchronized String request(String method,String path,JSONObject body,boolean auth)throws Exception{
@@ -70,8 +71,9 @@ public final class FireTV implements LocalServer.Gateway {
     private void ensureService()throws Exception{
         if(listening(8080))return;
         wakeService();
-        for(int i=0;i<45;i++){
-            if(listening(8080)){Thread.sleep(100);return;}
+        long until=System.nanoTime()+2500000000L;
+        while(System.nanoTime()<until){
+            if(listening(8080,100)){Thread.sleep(100);return;}
             Thread.sleep(100);
         }
         throw new IOException("Native service did not start");
