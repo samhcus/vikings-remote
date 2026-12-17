@@ -287,7 +287,7 @@ to the public Raven-TV repository. Generated playlists, bearer URLs, personal
 pictures and VPS configuration are excluded from that public toolkit.
 
 
-## 0.4.1 availability repair, pending TV installation
+## 0.4.1 availability repair
 
 The owner reported that the remote server disconnected. At the saved TV IP,
 remote HTTP, ADB, native remote and casting ports were all unreachable. A bounded
@@ -302,7 +302,26 @@ propagate to recovery instead of spinning in accept. An injected listener-loss
 regression checks that behavior. Pairing, frontend, photos and ADB settings are
 unchanged. Keeping the CPU/network available increases standby power.
 
-Build/socket checks are separate from hardware proof. Installation, lock state,
-standby/wake, network recovery, restart and 24-hour endurance are not yet verified
-for this update. It cannot serve a phone while firmware powers networking off,
+Production-signed CI 50136525032 at b38e901 passed the socket/session, timer,
+photo, listener-loss, secret and signed-build checks. APK SHA256 is
+`95e52d91ebc3e6cc8ea217b19205fada5eb56e730fdd7facaa0c4a57b6a17f73`. Its
+signing certificate matches installed 0.4.0 and frontend assets are unchanged.
+
+On the original Toshiba, update installation succeeded and preserved pairing and
+background metadata. Android reported both Raven CPU and Wi-Fi locks held. Status
+remained reachable and asleep at 0/10/20 seconds, then the paired wake command
+confirmed awake. A full OS restart changed the boot ID, auto-started the remote,
+retained pairing/background metadata and both locks, and returned to themed Home
+with ADB enabled. A native Home command succeeded after boot. Kodi loaded the
+saved guide with 46 channels and 46 current titles without a player active. Its
+temporary loopback diagnostic listener was then disabled and forwarding removed.
+
+The reported unexpected audio came from an active Kodi live-TV session while
+Home was foreground. Kodi was stopped; final media-session checks reported no
+active playback, and Home was foreground. No personal photo bytes were accessed.
+The automation-only browser session was revoked; owner phone sessions remain.
+
+Physical iPhone acceptance, recovery from an actual router outage, long standby
+and 24-hour endurance remain unverified. It cannot serve a phone while firmware
+powers networking off,
 while unplugged, or after an Android force-stop until the app is opened again.
