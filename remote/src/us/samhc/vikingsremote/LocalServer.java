@@ -66,8 +66,9 @@ public final class LocalServer implements Closeable {
             String host=headers.get("host");String expected=s.getLocalAddress().getHostAddress()+":"+port();
             if(!expected.equals(host))throw new Problem(403,"Open the address shown on your TV");
             if(headers.containsKey("transfer-encoding"))throw new Problem(400,"Unsupported request framing");
-            if(first[0].equals("GET")&&assets.containsKey(first[1])){
-                byte[] data=assets.get(first[1]);String type=first[1].endsWith(".css")?"text/css":first[1].endsWith(".js")?"text/javascript":first[1].endsWith(".svg")?"image/svg+xml":first[1].endsWith(".png")?"image/png":first[1].endsWith(".webmanifest")?"application/manifest+json":"text/html";
+            String assetPath=first[1].split("\\?",2)[0];
+            if(first[0].equals("GET")&&assets.containsKey(assetPath)){
+                byte[] data=assets.get(assetPath);String type=assetPath.endsWith(".css")?"text/css":assetPath.endsWith(".js")?"text/javascript":assetPath.endsWith(".svg")?"image/svg+xml":assetPath.endsWith(".png")?"image/png":assetPath.endsWith(".webmanifest")?"application/manifest+json":"text/html";
                 respond(s,200,type,data,null);return;
             }
             if(!first[0].equals("POST")||!first[1].startsWith("/api/"))throw new Problem(404,"Not found");

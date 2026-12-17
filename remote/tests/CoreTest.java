@@ -18,6 +18,12 @@ public final class CoreTest {
     static String request(int port,String host,String origin,String route,String body,String cookie)throws Exception{
         try(Socket s=new Socket("127.0.0.1",port)){s.setSoTimeout(5000);String req="POST "+route+" HTTP/1.1\r\nHost: "+host+"\r\nContent-Type: application/json\r\nContent-Length: "+body.getBytes(StandardCharsets.UTF_8).length+"\r\n"+(origin==null?"":"Origin: "+origin+"\r\n")+(cookie==null?"":"Cookie: "+cookie+"\r\n")+"\r\n"+body;s.getOutputStream().write(req.getBytes(StandardCharsets.UTF_8));ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int n;while((n=s.getInputStream().read(buf))!=-1)b.write(buf,0,n);return b.toString("UTF-8");}
     }
+    static String get(int port,String host,String target)throws Exception{
+        try(Socket socket=new Socket("127.0.0.1",port)){
+            socket.setSoTimeout(5000);socket.getOutputStream().write(("GET "+target+" HTTP/1.1\r\nHost: "+host+"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            ByteArrayOutputStream response=new ByteArrayOutputStream();byte[] buffer=new byte[1024];int n;while((n=socket.getInputStream().read(buffer))!=-1)response.write(buffer,0,n);return response.toString("UTF-8");
+        }
+    }
     static Socket heldRequest(int port,String host,String route,String body,String cookie)throws Exception{
         Socket socket=new Socket("127.0.0.1",port);socket.setSoTimeout(5000);
         String header="POST "+route+" HTTP/1.1\r\nHost: "+host+"\r\nOrigin: http://"+host+"\r\nContent-Type: application/json\r\nContent-Length: "+body.getBytes(StandardCharsets.UTF_8).length+"\r\n"+(cookie==null?"":"Cookie: "+cookie+"\r\n")+"\r\n";
@@ -62,9 +68,13 @@ public final class CoreTest {
     public static void main(String[] args)throws Exception{
         resetAndCloseRegression();
         Store store=new Store();Sessions sessions=new Sessions(store);String session=sessions.issue();require(sessions.valid(session),"issued key valid");require(!store.data.containsKey(session),"only hashes saved");require(new Sessions(store).valid(session),"restart preserves pairing");sessions.forget(session);require(!sessions.valid(session),"revocation");
-        TV tv=new TV();Map<String,byte[]> assets=new HashMap<>();assets.put("/","remote".getBytes(StandardCharsets.UTF_8));LocalServer server=new LocalServer(0,tv,sessions,assets);Thread thread=new Thread(()->server.run());thread.start();
+        TV tv=new TV();Map<String,byte[]> assets=new HashMap<>();assets.put("/","remote".getBytes(StandardCharsets.UTF_8));assets.put("/style.css","body{}".getBytes(StandardCharsets.UTF_8));LocalServer server=new LocalServer(0,tv,sessions,assets);Thread thread=new Thread(()->server.run());thread.start();
         try{
             int port=server.port();String host="127.0.0.1:"+port,origin="http://"+host;
+            require(get(port,host,"/?v=clean2").startsWith("HTTP/1.1 200"),"versioned home path serves current page");
+            String css=get(port,host,"/style.css?v=clean2");require(css.startsWith("HTTP/1.1 200")&&css.contains("Content-Type: text/css")&&css.contains("Cache-Control: no-store"),"versioned assets preserve MIME and no-store");
+            require(get(port,"attacker.invalid","/style.css?v=clean2").startsWith("HTTP/1.1 403"),"versioned assets retain Host guard");
+            require(get(port,host,"/api/key?v=clean2").startsWith("HTTP/1.1 404"),"query normalization never opens API GET");
             require(request(port,host,origin,"/api/key","{}",null).startsWith("HTTP/1.1 401"),"anonymous controls denied");
             for(String feature:new String[]{"ambient","night","timer","youtube","wake"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
             require(!request(port,host,origin,"/api/status","{}",null).contains("ambientSupported"),"evening metadata requires pairing");

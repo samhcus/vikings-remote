@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="17" fill="#23363d"/><path d="M32 10v44M32 30 16 14v17l16 14 16-14V14Z" fill="none" stroke="#dbc794" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs><linearGradient id="stone" x2="0" y2="1"><stop stop-color="#22343f"/><stop offset="1" stop-color="#111d26"/></linearGradient></defs>
+  <rect width="128" height="128" rx="30" fill="url(#stone)"/>
+  <g fill="none" stroke="#bdab82" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M41 31 24 14 15 23 32 40M87 31l17-17 9 9-17 17"/>
+    <path d="m24 14 1 13-10-4m89-9-1 13 10-4"/>
+    <path d="M49 13h30l11 12v78l-11 12H49l-11-12V25Z" fill="#1b2b35"/>
+  </g>
+  <path d="M48 31V27l7-7h18l7 7v4M48 96v5l7 7h18l7-7v-5" fill="none" stroke="#bdab82" stroke-width="1.2" opacity=".6"/>
+  <circle cx="64" cy="56" r="21" fill="#101e28" stroke="#dcd3ba" stroke-width="1.8"/>
+  <g fill="none" stroke="#e9e5da" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m60 44 4-4 4 4m-8 24 4 4 4-4M52 52l-4 4 4 4m24-8 4 4-4 4"/></g>
+  <circle cx="64" cy="56" r="5" fill="#cbb98c"/>
+  <path d="M64 86v17m0-12-7-6v8l7 6 7-6v-8Z" fill="none" stroke="#cbb98c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
