@@ -150,7 +150,7 @@ async function performRequest(route,data){
       if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
       if(response.status===503&&!['channels','channel','now-playing'].includes(route)){reachable=false;state();}
-      throw new Error(result.error||'The TV could not complete that action.');
+      const error=new Error(result.error||'The TV could not complete that action.');error.status=response.status;throw error;
     }
     return result;
   }catch(e){if(e.name==='AbortError'||e instanceof TypeError){if(!['channels','channel','now-playing'].includes(route)){reachable=false;state();}throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
@@ -569,9 +569,18 @@ async function refreshNowPlaying(){
 }
 async function loadChannels(){
   if(!paired||!reachable||editing||channelsLoading||channelTuning)return;
-  channelsLoading=true;channelFailure='';renderChannels();
+  channelsLoading=true;channelFailure='';channelNotice='';renderChannels();
   try{
-    const result=await performRequest('channels',{}),seen=new Set();
+    let result;
+    for(let attempt=0;attempt<2;attempt++){
+      try{result=await performRequest('channels',{});break;}
+      catch(error){
+        if(attempt||error.status!==503||!$('channels-sheet').open)throw error;
+        await new Promise(resolve=>setTimeout(resolve,750));
+        if(!$('channels-sheet').open)return;
+      }
+    }
+    const seen=new Set();
     if(!Array.isArray(result.channels))throw new Error('Kodi returned an unreadable guide.');
     channelList=result.channels.slice(0,128).filter(channel=>channel&&Number.isInteger(channel.id)&&channel.id>0&&typeof channel.name==='string'&&channel.name.trim()&&!seen.has(channel.id)&&seen.add(channel.id)).map(channel=>({id:channel.id,name:channel.name.slice(0,100),now:programme(channel.now),next:programme(channel.next)}));
     if(!channelList.length)throw new Error('Kodi’s guide is still loading. Try again shortly.');

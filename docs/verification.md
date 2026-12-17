@@ -325,3 +325,40 @@ Physical iPhone acceptance, recovery from an actual router outage, long standby
 and 24-hour endurance remain unverified. It cannot serve a phone while firmware
 powers networking off,
 while unplugged, or after an Android force-stop until the app is opened again.
+
+
+## 0.5.0 bottom controls, Settings and live channels
+
+Signed CI 50147682029 at ceecd22a987dbc505d5efe92cb39b40caa546dec passed
+core/session, timer, photo, Kodi framing/deadline and secret checks. Its production
+APK SHA256 is `3fb4cf341a43f29353c4a90ce4136943cef3483112c9313d868b8921fd30bbaf`.
+Update installation on the original Toshiba succeeded, preserved pairing and
+background metadata, and TV-served HTML/CSS/JS matched all new APK assets.
+
+Mocked Chromium at 390x844 and 320x568 exercised bottom Remote/Settings tabs,
+Navigation-last default and saved-order migration, all tools in Settings, plain
+noninteractive group labels, Settings-only layout editing with no TV commands,
+native select, programme details, explicit Watch and Now Playing. Independent UX
+review found no remaining blockers after a total Kodi-reply deadline and neutral
+pending-playback status were added. Short viewport retained44px controls without
+horizontal overflow. Physical iPhone select presentation remains unverified.
+
+Actual TV endpoints returned46 channels with current programme information and
+tuned Cartoon Network. Now Playing reported The Amazing World of Gumball, its
+synopsis, UTC programme times, correct channel ID/name and playing state. Invalid
+channel IDs were rejected, as was unpaired access to every new endpoint. Polling
+is read-only and does not launch Kodi. Its scope is Kodi, not every TV application.
+Test playback was stopped and Home requested before the final restart check.
+
+Kodi JSON-RPC is now an optional product integration on fixed loopback19091,
+replacing the earlier temporary-diagnostics-only use of that port. No Kodi HTTP
+server or VPS relay was added. Browser callers cannot choose RPC methods, paths
+or stream URLs. The ephemeral ADB forward is removed after testing; ADB debugging
+remains enabled by owner instruction. Final reboot result is recorded separately.
+
+
+Cold-start refinement: the first after-boot guide request returned a recoverable
+503 while Kodi's PVR loaded; the next request returned46 channels. The picker
+now retries that read once automatically after750ms while retaining its loading
+state. Closing the sheet prevents the retry. Other errors still show the normal
+retry action. This changes the frontend cache token to0.5.0-settings2.
