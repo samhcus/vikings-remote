@@ -12,13 +12,14 @@ import org.json.*;
 /** Fixed loopback client for the native Fire TV PIN API; no ADB or input injection. */
 public final class FireTV implements LocalServer.Gateway {
     private final SharedPreferences prefs;
+    private final boolean themedHome;
     private final SSLSocketFactory tls;
     private volatile String observedCertificate="";
     private volatile String observedPublicKey="";
     private static final Set<String> KEYS=new HashSet<>(Arrays.asList("dpad_up","dpad_down","dpad_left","dpad_right","select","home","back","menu","sleep","volume_up","volume_down","mute","backspace"));
     private static final Set<String> APPS=new HashSet<>(Arrays.asList("com.stremio.one","app.smarttube.fdroid","io.github.jqssun.airplay","com.ionitech.airscreen","tv.dumbtv.home"));
-    public FireTV(SharedPreferences prefs)throws Exception{
-        this.prefs=prefs;SSLContext context=SSLContext.getInstance("TLS");
+    public FireTV(SharedPreferences prefs,boolean themedHome)throws Exception{
+        this.prefs=prefs;this.themedHome=themedHome;SSLContext context=SSLContext.getInstance("TLS");
         context.init(null,new TrustManager[]{new X509TrustManager(){
             public X509Certificate[] getAcceptedIssuers(){return new X509Certificate[0];}
             public void checkClientTrusted(X509Certificate[] chain,String type)throws CertificateException{throw new CertificateException("Not a server");}
@@ -83,7 +84,7 @@ public final class FireTV implements LocalServer.Gateway {
         try{input=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
         String path;JSONObject payload=null;
         if(route.equals("/api/key")){
-            String key=input.optString("key","");if(!KEYS.contains(key))throw new LocalServer.Problem(400,"Unknown button");path="/v1/FireTV?action="+key;
+            String key=input.optString("key","");if(!KEYS.contains(key))throw new LocalServer.Problem(400,"Unknown button");path=key.equals("home")&&themedHome?"/v1/FireTV/app/tv.dumbtv.home":"/v1/FireTV?action="+key;
         }else if(route.equals("/api/media")){
             String action=input.optString("action","");if(!Arrays.asList("play","pause","scan").contains(action))throw new LocalServer.Problem(400,"Unknown playback button");path="/v1/media?action="+action;
             if(action.equals("scan")){String direction=input.optString("direction","");if(!Arrays.asList("forward","back").contains(direction))throw new LocalServer.Problem(400,"Unknown direction");payload=new JSONObject().put("direction",direction).put("keyAction",new JSONObject().put("keyActionType","keyDownUp"));}

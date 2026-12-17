@@ -7,6 +7,7 @@ for everyday control.
 
 The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and shortcuts for Stremio, SmartTube, AirPlay and the TV home.
+When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
 ## Use it
