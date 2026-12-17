@@ -41,7 +41,7 @@ public final class LocalServer implements Closeable {
     public void run(){
         while(running){try {final Socket s=server.accept();s.setSoTimeout(5000);sockets.add(s);final long acceptedGeneration=generation;
             try{pool.execute(()->handle(s,acceptedGeneration));}catch(RejectedExecutionException e){sockets.remove(s);s.close();}
-        }catch(IOException e){if(!running)return;}}
+        }catch(IOException e){if(!running)return;throw new UncheckedIOException(e);}}
     }
     private synchronized void pairingLimit() throws Problem {
         long now=System.currentTimeMillis();if(now-window>300000){window=now;attempts=0;}

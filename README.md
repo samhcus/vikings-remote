@@ -64,7 +64,11 @@ TV controls run locally without a separate server:
 4. In Safari, choose **Share → Add to Home Screen**.
 
 Pairing is remembered for 30 days. The TV app starts its small foreground service
-after boot. Open the TV app and choose **Forget all paired phones** to revoke
+after boot. While running, it holds a partial CPU wake lock and a normal Wi-Fi
+lock so the phone server can respond with the panel asleep. This uses more
+standby power. Startup/listener failures retry with a 1–30 second backoff rather
+than stopping the app. These protections cannot override firmware that powers
+down networking, a changed IP, router failure or a force-stop. Open the TV app and choose **Forget all paired phones** to revoke
 browser access. Reinstalling without preserving the app's signing key also
 requires pairing again. Use a router DHCP reservation to keep the TV's IP stable.
 

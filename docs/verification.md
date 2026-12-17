@@ -285,3 +285,24 @@ restart check are separate gates.
 Generic model profiles, the reversible setup CLI and the Kodi guide now belong
 to the public Raven-TV repository. Generated playlists, bearer URLs, personal
 pictures and VPS configuration are excluded from that public toolkit.
+
+
+## 0.4.1 availability repair, pending TV installation
+
+The owner reported that the remote server disconnected. At the saved TV IP,
+remote HTTP, ADB, native remote and casting ports were all unreachable. A bounded
+LAN discovery found no other listener on the remote port. This does not establish
+whether the TV entered deep standby, changed networks or lost Wi-Fi.
+
+Source inspection found no service-lifetime CPU/Wi-Fi locks, and startup errors
+called stopSelf, ending recovery. The update holds a partial CPU lock and normal
+Wi-Fi lock while its foreground service runs, releases both on destruction, and
+retries startup/listener errors with a bounded delay. Fatal listener errors now
+propagate to recovery instead of spinning in accept. An injected listener-loss
+regression checks that behavior. Pairing, frontend, photos and ADB settings are
+unchanged. Keeping the CPU/network available increases standby power.
+
+Build/socket checks are separate from hardware proof. Installation, lock state,
+standby/wake, network recovery, restart and 24-hour endurance are not yet verified
+for this update. It cannot serve a phone while firmware powers networking off,
+while unplugged, or after an Android force-stop until the app is opened again.
