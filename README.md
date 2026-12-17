@@ -11,8 +11,8 @@ The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
 app settings and Android-confirmed uninstall. Settings opens from the top-right
-header button. A compact navigation pad and three matching four-button rows sit
-together at the bottom for thumb access: Back/Home/Menu/Keyboard,
+header button. The navigation pad fits the available space above three matching
+four-button rows at the bottom for thumb access: Back/Home/Menu/Keyboard,
 Rewind/Pause/Play/Fast-forward, then Volume down/Volume up/Mute/Channels.
 Settings contains the Background picker, app management, Screensaver, Quiet mode,
 Timer, navigation mode and connection help. Use Settings → Edit layout to
@@ -191,3 +191,11 @@ Do not expose this port on the LAN or enable a Kodi web server for this feature.
 The companion uses fixed local methods and current guide IDs, with bounded
 responses. Phone endpoints keep PIN pairing, session authorization and same-origin
 checks; callers cannot submit stream URLs, JSON-RPC methods or filesystem paths.
+
+
+The Remote view locks document scrolling only when its content fits. Settings,
+dialogs, typing, zoom and real overflow release the lock. The pad resizes above
+the fixed button rows rather than creating a blank spacer. Button feedback is
+local to the physical press; network replies do not flash other controls. Key,
+media, power and typing actions share a bounded ordered queue (eight waiting).
+Offline, editing and leaving the page cancel commands not yet sent.

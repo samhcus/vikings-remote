@@ -4,7 +4,7 @@ let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=f
 let pairingOpen=false, features=null, serverOffset=0, mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
 let mode='touchpad', requestTail=Promise.resolve();
-let rapidQueue=[], rapidRunning=false, rapidBusy=false;
+let rapidQueue=[], rapidRunning=false, rapidBusy=false, viewportFrame=0;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
 let settingsOpen=false, editing=false;
@@ -18,13 +18,13 @@ try{
   else localStorage.setItem('raven-layout-v3',JSON.stringify({version:3,order:groupOrder}));
 }catch{}
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
-function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
-function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
+function isRapid(route,data){return route==='key'||route==='media';}
+function isRapidButton(button){return !!button.dataset.key||!!button.dataset.media;}
 try{const savedMode=localStorage.getItem('vikings-navigation');if(savedMode==='buttons'||savedMode==='touchpad')mode=savedMode;}catch{}
 const controlButtons=()=>document.querySelectorAll('#controls .group-content button,#controls .group-content input,#evening button,#evening input');
 function message(text=''){$('message').textContent=text;}
 function canAct(){return paired&&reachable&&!busy&&!editing;}
-function canNavigate(){return paired&&reachable&&!editing&&(!busy||rapidBusy);}
+function canNavigate(){return paired&&reachable&&!editing;}
 function countdown(){
   if(!features||!features.sleepAt)return '';
   const seconds=Math.max(0,Math.ceil((features.sleepAt-(Date.now()+serverOffset))/1000));
@@ -81,7 +81,7 @@ function renderFeatures(){
   const supported=!!features;
   $('edit-layout').disabled=!paired||!reachable;
   $('power-tv').hidden=!paired||!features?.power;
-  $('power-tv').disabled=!canAct()||rapidRunning||powerPending!==null;
+  $('power-tv').disabled=!paired||!reachable||editing||powerPending!==null;
   $('power-tv').setAttribute('aria-label',powerPending===null?(features?.awake?'Sleep TV':'Wake TV'):(powerPending?'Waking TV':'Sleeping TV'));
   $('power-tv').setAttribute('aria-busy',String(powerPending!==null));
 
@@ -113,7 +113,7 @@ function state(){
   $('pairing').hidden=paired||settingsOpen;
   controlButtons().forEach(b=>{
     const allowedRapid=isRapidButton(b)&&(rapidBusy||(!busy&&rapidRunning));
-    b.disabled=editing||!reachable||!paired||((busy||rapidRunning)&&!allowedRapid)||(b.classList.contains('operation-pending')&&!allowedRapid);
+    b.disabled=editing||!reachable||!paired||(!b.closest('#controls')&&(((busy||rapidRunning)&&!allowedRapid)||(b.classList.contains('operation-pending')&&!allowedRapid)));
   });
   $('show-code').disabled=!reachable||cooldown>0||busy;
   $('pair-form').querySelector('button').disabled=!reachable||cooldown>0||busy;
@@ -122,13 +122,15 @@ function state(){
   $('touchpad').tabIndex=paired&&reachable&&!editing?0:-1;
   $('controls').setAttribute('aria-busy',String(busy));
   $('evening').setAttribute('aria-busy',String(busy));
-  if(!reachable||!paired){endEdit();held=false;stopHold();cancelGesture();clearRapid();}
+  if(!reachable||!paired){endEdit();held=false;stopHold();cancelGesture();clearRapid();clearFeedback();}
   $('offline-actions').hidden=reachable||settingsOpen;
   renderFeatures();
   $('apps-toggle').disabled=!paired;
-  renderAppsState();
+  renderAppsState();scheduleViewport();
+  if(!busy&&!rapidRunning&&rapidQueue.length)Promise.resolve().then(drainRapid);
 }
 function stopHold(){clearTimeout(holdTimer);holdTimer=null;}
+function clearFeedback(){document.querySelectorAll('button.pressed').forEach(button=>button.classList.remove('pressed'));}
 function cancelGesture(){gesture=null;$('touchpad').classList.remove('active');}
 function api(route,data={}){
   const next=requestTail.then(()=>performRequest(route,data));
@@ -173,7 +175,7 @@ async function check(silent=false){
 async function command(route,data,button,successMessage=''){
   if(!canAct())return false;
   busy=true;rapidBusy=isRapid(route,data);mutationVersion++;
-  if(button){button.classList.add('operation-pending');if(!rapidBusy)button.disabled=true;}
+  if(button){button.classList.add('operation-pending');if(!rapidBusy&&!button.closest('#controls'))button.disabled=true;}
   state();
   try{
     const result=await api(route,data);
@@ -181,9 +183,8 @@ async function command(route,data,button,successMessage=''){
     if(route.startsWith('background/')&&result.features?.background?.supported!==true)throw new Error('Background not confirmed. Reconnect to check the TV.');
     if(Object.prototype.hasOwnProperty.call(result,'features'))applyFeatures(result.features);
     message(successMessage);
-    if(button){button.classList.add('pressed');setTimeout(()=>button.classList.remove('pressed'),130);}
     return true;
-  }catch(e){held=false;stopHold();cancelGesture();clearRapid();message(e.message);return false;}
+  }catch(e){held=false;stopHold();cancelGesture();clearRapid();clearFeedback();message(e.message);return false;}
   finally{
     busy=false;rapidBusy=false;if(button)button.classList.remove('operation-pending');state();
     if((route==='key'&&['volume_up','volume_down','mute','sleep'].includes(data.key))||['ambient','app','wake'].includes(route)){
@@ -194,19 +195,19 @@ async function command(route,data,button,successMessage=''){
 function clearRapid(){
   const pending=rapidQueue;rapidQueue=[];pending.forEach(item=>item.resolve(false));
 }
-function queueRapid(route,data,button){
-  if(editing||!paired||!reachable||(busy&&!rapidBusy)||document.hidden)return Promise.resolve(false);
+function queueRapid(route,data,button,successMessage=''){
+  if(editing||!paired||!reachable||document.hidden)return Promise.resolve(false);
   if(rapidQueue.length>=8){message('TV is catching up. Wait a moment.');return Promise.resolve(false);}
-  return new Promise(resolve=>{rapidQueue.push({route,data,button,resolve});drainRapid();});
+  return new Promise(resolve=>{rapidQueue.push({route,data,button,successMessage,resolve});drainRapid();});
 }
 async function drainRapid(){
-  if(rapidRunning)return;
+  if(rapidRunning||busy)return;
   rapidRunning=true;
   try{
-    while(rapidQueue.length){
+    while(rapidQueue.length&&!busy){
       const next=rapidQueue.shift();
       if(editing||!paired||!reachable||document.hidden){next.resolve(false);clearRapid();break;}
-      const ok=await command(next.route,next.data,next.button);next.resolve(ok);
+      const ok=await command(next.route,next.data,next.button,next.successMessage);next.resolve(ok);
       if(!ok){clearRapid();break;}
     }
   }finally{rapidRunning=false;state();}
@@ -224,6 +225,10 @@ document.addEventListener('dblclick',event=>{
   if(event.target.closest&&event.target.closest('button,#touchpad'))event.preventDefault();
 },{passive:false});
 document.querySelectorAll('[data-key],[data-app],[data-media]').forEach(button=>{
+  button.addEventListener('pointerdown',()=>{if(!button.disabled)button.classList.add('pressed');});
+  for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])button.addEventListener(event,()=>button.classList.remove('pressed'));
+  button.addEventListener('keydown',event=>{if(!button.disabled&&['Enter',' '].includes(event.key))button.classList.add('pressed');});
+  button.addEventListener('keyup',()=>button.classList.remove('pressed'));
   let pointerAction=false;
   button.addEventListener('pointerdown',e=>{
     if(!button.hasAttribute('data-repeat')||button.disabled)return;
@@ -271,13 +276,13 @@ $('timer-cancel').addEventListener('click',async()=>{
   if(await command('timer',{minutes:0},$('timer-cancel'),'Sleep timer cancelled.'))document.querySelectorAll('[data-minutes]').forEach(b=>b.setAttribute('aria-pressed','false'));
 });
 $('power-tv').addEventListener('click',async()=>{
-  if(!features?.power||!canAct()||rapidRunning||powerPending!==null)return;
+  if(!features?.power||!paired||!reachable||editing||powerPending!==null)return;
   const desired=!features.awake;powerPending=desired;state();
-  await command('power',{awake:desired},$('power-tv'));
+  await queueRapid('power',{awake:desired},$('power-tv'));
   powerPending=null;state();check(true);
 });
-document.addEventListener('visibilitychange',()=>{endEdit();state();held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
-window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
+document.addEventListener('visibilitychange',()=>{endEdit();state();held=false;stopHold();cancelGesture();clearRapid();clearFeedback();if(!document.hidden)check(true);});
+window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();clearFeedback();});
 $('show-code').addEventListener('click',async()=>{
   if(cooldown||busy)return;busy=true;mutationVersion++;state();
   try{await api('pair/start');pairingOpen=true;$('pair-form').hidden=false;message('Enter the four digits shown on the TV.');$('pin').focus();}
@@ -292,7 +297,7 @@ $('pair-form').addEventListener('submit',async e=>{
 $('reconnect').addEventListener('click',()=>check());
 $('connection-toggle').addEventListener('click',()=>{const open=$('connection-panel').hidden;$('connection-panel').hidden=!open;$('connection-toggle').setAttribute('aria-expanded',String(open));});
 $('keyboard-toggle').addEventListener('click',()=>{if(editing)return;const open=$('typing').hidden;$('typing').hidden=!open;$('keyboard-toggle').setAttribute('aria-expanded',String(open));if(open)$('text').focus();});
-$('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
+$('typing').addEventListener('submit',async e=>{e.preventDefault();await queueRapid('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
   try{await api('forget');nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
@@ -525,7 +530,7 @@ function programmeTime(item){
   return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
 }
 function renderChannels(){
-  $('channels-open').disabled=!features?.channels||!canAct()||channelsLoading||channelTuning;
+  $('channels-open').disabled=!features?.channels||!paired||!reachable||editing||channelsLoading||channelTuning;
   $('channels-loading').hidden=!channelsLoading&&!channelTuning;
   $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
   $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
@@ -572,7 +577,7 @@ async function loadChannels(){
   finally{channelsLoading=false;renderChannels();}
 }
 $('channels-open').addEventListener('click',()=>{
-  if(!canAct())return;
+  if(!paired||!reachable||editing)return;
   $('channels-sheet').showModal();loadChannels();
 });
 $('channels-close').addEventListener('click',()=>closeChannels());
@@ -610,7 +615,7 @@ function beginEdit(){
   if(!paired||!reachable)return;
   held=false;stopHold();cancelGesture();clearRapid();
   $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
-  settingsOpen=false;editing=true;
+  clearFeedback();settingsOpen=false;editing=true;
   $('controls').classList.add('editing');$('layout-toolbar').hidden=false;
   document.querySelectorAll('.group-moves').forEach(element=>element.hidden=false);
   $('layout-announcement').textContent='Editing layout. Use Move up and Move down to arrange the three groups. TV controls are paused.';
@@ -633,6 +638,29 @@ for(const button of document.querySelectorAll('[data-move]'))button.addEventList
   const target=button.disabled?group.querySelector('[data-move="'+(-Number(button.dataset.move))+'"]'):button;
   target.focus({preventScroll:true});
 });
-renderGroupOrder();navigationMode(mode);check();
+function scheduleViewport(){
+  if(!viewportFrame)viewportFrame=requestAnimationFrame(updateViewport);
+}
+function updateViewport(){
+  viewportFrame=0;
+  const root=document.documentElement,main=document.querySelector('main');
+  const zoomed=(window.visualViewport?.scale||1)>1.01;
+  const height=Math.max(1,zoomed?window.innerHeight:(window.visualViewport?.height||window.innerHeight));
+  const value=height+'px';if(root.style.getPropertyValue('--viewport-height')!==value)root.style.setProperty('--viewport-height',value);
+  const focused=document.activeElement;
+  const typing=!!focused&&focused.matches('input,textarea,select,[contenteditable="true"]');
+  const remote=paired&&!settingsOpen&&!editing&&$('typing').hidden&&!typing&&!document.querySelector('dialog[open]');
+  if(root.classList.contains('remote-view')!==remote)root.classList.toggle('remote-view',remote);
+  const fit=!zoomed&&remote&&main.scrollHeight<=height+1&&main.scrollWidth<=root.clientWidth+1;
+  if(root.classList.contains('remote-fits')!==fit){root.classList.toggle('remote-fits',fit);if(fit)window.scrollTo(0,0);}
+}
+const sizeObserver=new ResizeObserver(scheduleViewport);
+sizeObserver.observe(document.querySelector('main'));sizeObserver.observe($('remote-groups'));sizeObserver.observe(document.querySelector('header'));
+new MutationObserver(scheduleViewport).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
+window.addEventListener('resize',scheduleViewport);
+window.visualViewport?.addEventListener('resize',scheduleViewport);
+window.visualViewport?.addEventListener('scroll',scheduleViewport);
+document.addEventListener('focusin',scheduleViewport);document.addEventListener('focusout',scheduleViewport);
+renderGroupOrder();navigationMode(mode);check();scheduleViewport();
 setInterval(()=>{if(!document.hidden)renderTimer();},1000);
 setInterval(()=>{if(!document.hidden)check(true);},15000);
