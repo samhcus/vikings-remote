@@ -11,12 +11,15 @@ The phone interface includes a D-pad, OK, Back, Home, Menu, playback, volume,
 phone keyboard and app launching for Stremio, YouTube, AirPlay and casting.
 The phone’s Apps sheet lists installed TV apps, with search, direct launch,
 app settings and Android-confirmed uninstall. More contains the Background picker, app management, Screensaver, Quiet mode
-and Timer. The main Remote stays focused on TV controls and typing.
+and Timer. The main Remote stays focused on TV controls and typing. Settings contains
+navigation mode, layout editing and connection help. Hold a control group label
+to rearrange Navigation, Playback and Volume, or use Settings → Edit layout.
+The order is saved on that phone. Editing does not send TV commands.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
-An optional [Kodi live TV guide](kodi/README.md) is maintained separately from
-the remote. It uses direct TV playback and needs no VPS.
+The [Raven-TV setup toolkit](https://github.com/samhcus/Raven-TV) owns device
+profiles and the optional Kodi guide. The remote remains a separate small app.
 
 <img src="docs/remote.png" width="320" alt="Vikings Remote phone controls, shown in demo state">
 

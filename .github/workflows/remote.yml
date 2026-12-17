@@ -27,8 +27,6 @@ jobs:
           java -cp remote/build/test us.samhc.vikingsremote.CoreTest
           java -cp remote/build/test us.samhc.vikingsremote.EveningTest
           java -cp remote/build/test us.samhc.vikingsremote.PhotoTest
-      - name: Test optional live TV metadata updater
-        run: python3 -m unittest discover -s tests -p 'test_channels.py' -v
       - name: Prepare Android tools
         run: '"${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null'
       - name: Build signed companion
