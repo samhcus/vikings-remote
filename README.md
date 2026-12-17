@@ -10,9 +10,13 @@ phone keyboard and shortcuts for Stremio, SmartTube, AirPlay and the TV home.
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
 It uses the TV's native PIN-paired remote API rather than developer input control.
 
+<img src="docs/remote.png" width="320" alt="Vikings Remote phone controls, shown in demo state">
+
+*Phone interface shown with demo connection state.*
+
 ## Use it
 
-1. Build the companion or obtain an APK built from this repository. Sideload it
+1. Get the APK from [Releases](https://github.com/samhcus/vikings-remote/releases), or build it yourself. Sideload it
    onto the TV and open **Vikings Remote**. Installing is separate from pairing.
 2. Open the address shown on the TV in Safari, on the same home Wi-Fi.
 3. Tap **Show TV code**. Enter the four digits shown by Fire TV.
@@ -30,7 +34,8 @@ current distinction between build checks and actual TV/iPhone tests.
 
 Volume, typing and wake behavior depend on the TV/app. A fully powered-off TV
 cannot run this server; use the physical remote if standby disconnects Wi-Fi.
-The native API may not support every control on older firmware.
+The native API may not support every control on older firmware. Force-stopping
+the companion stops its server; open Vikings Remote on the TV to start it again.
 
 ## Build
 

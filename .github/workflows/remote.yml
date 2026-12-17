@@ -2,9 +2,7 @@ name: Build phone remote
 on:
   push:
     branches: [main]
-    paths: ['remote/**', '.github/workflows/remote.yml']
   pull_request:
-    paths: ['remote/**', '.github/workflows/remote.yml']
   workflow_dispatch:
 permissions:
   contents: read
