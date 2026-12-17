@@ -52,7 +52,7 @@ public final class FireTV implements LocalServer.Gateway {
                 ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[1024];int n;
                 while((n=in.read(bytes))!=-1){if(out.size()+n>65536)throw new IOException("TV response too large");out.write(bytes,0,n);}return out.toString("UTF-8");
             }
-        }finally{connection.disconnect();}
+        }catch(Exception e){android.util.Log.w("VikingsRemote","Native request failed: "+e.getClass().getSimpleName());throw e;}finally{connection.disconnect();}
     }
     private void wakeService(){
         try{
