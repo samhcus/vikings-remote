@@ -15,7 +15,8 @@ its self-signed certificate’s public key after an on-screen PIN succeeds. A TV
 change requires explicit physical reset in the TV app, not automatic acceptance.
 The public X-Api-Key protocol constant is not a personal credential.
 
-The app provides only fixed remote actions, not ADB, filesystem or shell access.
+The app provides fixed remote actions and a bounded photo-background upload,
+not ADB, arbitrary filesystem or shell access.
 Network ADB can be turned off after installing/verifying the app. Its absence is
 not proof of the TV firmware's security. Keep vendor updates enabled.
 
@@ -40,3 +41,25 @@ continuous wake lock or notification-reading permission.
 YouTube handoff extracts an11-character video ID from exact YouTube domains and
 opens a canonical HTTPS URL explicitly in SmartTube. It does not fetch the
 provided URL, follow redirects, accept intent URLs or expose a generic proxy.
+
+## Photo backgrounds
+
+The JPEG POST requires the same exact Origin, Host and paired-session checks,
+including authorization before body allocation and again after upload. One
+photo body is admitted at a time, with a 6 MiB limit and a 20-second body
+deadline. Regular JSON bodies remain limited to 4096 bytes. Session reset
+revokes an already accepted, incomplete upload.
+
+The TV checks JPEG framing and decoded dimensions (exact 16:9, at most
+3840 × 2160), then decodes and reencodes the image without original metadata.
+Only fixed local photo, selection and dumbtv configuration files are written.
+Staging and a private journal recover interrupted replacements; the original
+motion files are preserved. There are no caller-controlled paths, URLs or
+personal-photo GET routes. The most recently selected photo remains on the TV
+until replaced, even when motion is restored.
+
+READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE, capped at API28, are required
+on this older Android model to access dumbtv’s external-files folder. They are
+broader OS permissions than the application's fixed-file interface. The feature
+is unavailable on newer scoped-storage systems. Uploads use the same trusted-
+LAN plain HTTP limitation as remote commands; they do not pass through a VPS.

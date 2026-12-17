@@ -295,7 +295,8 @@ function renderBackground(){
   if(!background)return;
   $('background-mode').textContent=(reachable?'':'Last checked: ')+(background.mode==='photo'?'Photo':'Motion');
   $('background-guidance').hidden=background.canChange;
-  $('background-guidance').textContent=background.reason||'On the TV: Apps → Remote settings → Allow photo backgrounds. Then reconnect.';
+  const guidance={permission:'On the TV: Apps → Remote settings → Allow photo backgrounds. Then reconnect.',collection:'Choose a single wallpaper in the TV launcher first.',launcher:'The TV launcher background is unavailable.'};
+  $('background-guidance').textContent=guidance[background.reason]||'Background changes are unavailable on this TV.';
   $('background-preview').hidden=!photoBlob;
   $('background-choose').textContent=photoPreparing?'Preparing…':photoBlob?'Change photo':'Choose photo';
   $('background-choose').disabled=!background.canChange||photoUploading;
@@ -364,7 +365,7 @@ async function preparePhoto(file){
     if(generation!==photoGeneration)return;
     if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>100000000)throw new Error('This photo is too large to prepare on this phone.');
     const width=Math.floor(Math.min(image.naturalWidth,image.naturalHeight*16/9,3840)/16)*16;
-    if(width<16)throw new Error('Choose a larger photo.');
+    if(width<160)throw new Error('Choose a photo at least 160 × 90 pixels.');
     const height=width*9/16,sourceWidth=Math.min(image.naturalWidth,image.naturalHeight*16/9),sourceHeight=sourceWidth*9/16;
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const context=canvas.getContext('2d',{alpha:false});
