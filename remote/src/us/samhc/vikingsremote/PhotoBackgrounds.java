@@ -47,13 +47,13 @@ final class PhotoBackgrounds {
             // Decode + reencode drops EXIF/GPS and any trailing or embedded original metadata.
             store.photo(out.toByteArray());
         }catch(OutOfMemoryError error){throw new LocalServer.Problem(413,"Choose a smaller photo for this TV.");}
-        catch(IOException error){throw new LocalServer.Problem(507,"The TV could not save this background. Check its storage.");}
+        catch(IOException error){android.util.Log.w("RavenBackground","Photo storage failed",error);throw new LocalServer.Problem(507,"The TV could not save this background. Check its storage.");}
         finally{if(image!=null)image.recycle();}
         refresh();return store.revision();
     }
     void motion()throws Exception{
         requireReady();if(!motionAvailable())throw new LocalServer.Problem(409,"The motion background is unavailable on this TV.");
-        try{store.motion();}catch(IOException e){throw new LocalServer.Problem(507,"The TV could not restore its background. Check its storage.");}refresh();
+        try{store.motion();}catch(IOException e){android.util.Log.w("RavenBackground","Motion storage failed",e);throw new LocalServer.Problem(507,"The TV could not restore its background. Check its storage.");}refresh();
     }
     private void refresh(){
         if(!((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive())return;
