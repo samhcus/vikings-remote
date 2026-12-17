@@ -18,7 +18,11 @@ public final class TVFeatures implements LocalServer.Gateway {
         this.context.registerReceiver(volumeListener,new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));enforceQuiet();SleepTimer.restore(context);
     }
     public void close(){try{context.unregisterReceiver(volumeListener);}catch(IllegalArgumentException ignored){}}
-    public boolean reachable(){return tv.reachable();}
+    public boolean reachable(){
+        // A responding TV is reachable for wake even while its native API sleeps.
+        // Do not poke the native remote socket during standby status polling.
+        return !((PowerManager)context.getSystemService(Context.POWER_SERVICE)).isInteractive()||tv.reachable();
+    }
     public boolean paired(){return tv.paired();}
     public void startPairing()throws Exception{tv.startPairing();}
     public boolean verifyPin(String body)throws Exception{return tv.verifyPin(body);}
