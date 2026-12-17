@@ -17,7 +17,49 @@ public final class CoreTest {
     static String request(int port,String host,String origin,String route,String body,String cookie)throws Exception{
         try(Socket s=new Socket("127.0.0.1",port)){s.setSoTimeout(5000);String req="POST "+route+" HTTP/1.1\r\nHost: "+host+"\r\nContent-Type: application/json\r\nContent-Length: "+body.getBytes(StandardCharsets.UTF_8).length+"\r\n"+(origin==null?"":"Origin: "+origin+"\r\n")+(cookie==null?"":"Cookie: "+cookie+"\r\n")+"\r\n"+body;s.getOutputStream().write(req.getBytes(StandardCharsets.UTF_8));ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int n;while((n=s.getInputStream().read(buf))!=-1)b.write(buf,0,n);return b.toString("UTF-8");}
     }
+    static Socket heldRequest(int port,String host,String route,String body,String cookie)throws Exception{
+        Socket socket=new Socket("127.0.0.1",port);socket.setSoTimeout(5000);
+        String header="POST "+route+" HTTP/1.1\r\nHost: "+host+"\r\nOrigin: http://"+host+"\r\nContent-Type: application/json\r\nContent-Length: "+body.getBytes(StandardCharsets.UTF_8).length+"\r\n"+(cookie==null?"":"Cookie: "+cookie+"\r\n")+"\r\n";
+        socket.getOutputStream().write(header.getBytes(StandardCharsets.UTF_8));
+        socket.getOutputStream().flush();
+        // A later complete request proves the accept loop captured this socket's
+        // generation. Its body remains withheld until after reset/close.
+        require(request(port,host,"http://"+host,"/api/status","{}",null).startsWith("HTTP/1.1 200"),"held socket accepted before barrier");
+        return socket;
+    }
+    static String completeHeld(Socket socket,String body)throws Exception{
+        socket.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));socket.getOutputStream().flush();
+        return new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8)).readLine();
+    }
+    static void resetAndCloseRegression()throws Exception{
+        Store store=new Store();Sessions sessions=new Sessions(store);TV tv=new TV();tv.paired=true;
+        String oldToken=sessions.issue(),host;
+        LocalServer server=new LocalServer(0,tv,sessions,new HashMap<String,byte[]>());
+        Thread thread=new Thread(()->server.run());thread.start();
+        try{
+            int port=server.port();host="127.0.0.1:"+port;
+            try(Socket held=heldRequest(port,host,"/api/key","{}","vr_session="+oldToken)){
+                server.forgetAll(()->tv.paired=false);
+                require(!sessions.valid(oldToken)&&!new Sessions(store).valid(oldToken),"reset revokes live and persisted sessions");
+                require(request(port,host,"http://"+host,"/api/pair/verify","{\"pin\":\"1234\"}",null).startsWith("HTTP/1.1 200"),"fresh pairing works after reset");
+                require("HTTP/1.1 401 Response".equals(completeHeld(held,"{}")),"held old control denied after reset and fresh pairing");
+                require(tv.presses==0,"revoked request never reaches TV");
+            }
+            String pin="{\"pin\":\"1234\"}";
+            try(Socket held=heldRequest(port,host,"/api/pair/verify",pin,null)){
+                server.forgetAll(()->tv.paired=false);
+                require("HTTP/1.1 401 Response".equals(completeHeld(held,pin)),"pre-reset PIN verification cannot issue a post-reset session");
+                require(store.data.isEmpty()&&!tv.paired,"stale pairing does not restore native or browser credentials");
+            }
+            try(Socket held=heldRequest(port,host,"/api/status","{}",null)){
+                server.close();
+                try{require(held.getInputStream().read()==-1,"close terminates accepted body reader");}
+                catch(SocketException expected){/* A reset is also a closed connection. */}
+            }
+        }finally{server.close();thread.join(2000);require(!thread.isAlive(),"server accept thread terminates");}
+    }
     public static void main(String[] args)throws Exception{
+        resetAndCloseRegression();
         Store store=new Store();Sessions sessions=new Sessions(store);String session=sessions.issue();require(sessions.valid(session),"issued key valid");require(!store.data.containsKey(session),"only hashes saved");require(new Sessions(store).valid(session),"restart preserves pairing");sessions.forget(session);require(!sessions.valid(session),"revocation");
         TV tv=new TV();Map<String,byte[]> assets=new HashMap<>();assets.put("/","remote".getBytes(StandardCharsets.UTF_8));LocalServer server=new LocalServer(0,tv,sessions,assets);Thread thread=new Thread(()->server.run());thread.start();
         try{
