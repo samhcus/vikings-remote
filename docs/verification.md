@@ -424,3 +424,21 @@ verified. Independent390x844/320x568 browser checks passed the one-row Channels
 button, native chooser/tuning, Settings/editing, no overflow and44px targets.
 The compact media area measured123/115px high, and no Now Playing requests were
 observed across a polling interval. Physical Safari remains owner-side.
+
+
+## 0.5.3 remove residual vertical spacer
+
+The previous panel removal left a capped navigation height and automatic spacer,
+so compact controls still sat far from the navigation pad. The navigation group,
+its content and touchpad/D-pad now flex into the remaining viewport height.
+
+Root and independent rendered checks at390x844/320x568 measured an8px media-to-pad
+gap and12px bottom inset, no scrolling/overflow, and44px-or-larger targets. Root
+pad heights were585px and317px. Both navigation modes, Settings and layout
+editing/reset/reparenting passed. These are browser viewport measurements, not
+physical Safari/safe-area certification.
+
+Signed CI50162042009/sourceefee0825cba5660932dde060a30dda0f69bf19e4 passed.
+APK SHA256 `1278823c88f5b4a41acac3170c78ddd7a50d0ecefcc92e66b71dcbe3e07e2e49`.
+Installed0.5.3; every TV-served frontend asset matched the APK and ADB1 verified.
+The native backend is unchanged. No playback or personal-photo access was needed.
