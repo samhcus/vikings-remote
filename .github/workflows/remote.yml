@@ -1,0 +1,48 @@
+name: Build phone remote
+on:
+  push:
+    branches: [main]
+    paths: ['remote/**', '.github/workflows/remote.yml']
+  pull_request:
+    paths: ['remote/**', '.github/workflows/remote.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Compile and test bounded HTTP/session core
+        run: |
+          mkdir -p remote/build/test
+          javac -source 8 -target 8 -d remote/build/test remote/src/us/samhc/vikingsremote/Sessions.java remote/src/us/samhc/vikingsremote/LocalServer.java remote/tests/CoreTest.java
+          java -cp remote/build/test us.samhc.vikingsremote.CoreTest
+      - name: Prepare Android tools
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' >/dev/null
+      - name: Build signed companion
+        env:
+          KEYSTORE_B64: ${{ secrets.REMOTE_KEYSTORE_B64 }}
+          REMOTE_KEYSTORE_PASS: ${{ secrets.REMOTE_KEYSTORE_PASS }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            export REMOTE_KEYSTORE_PASS=temporary-ci-signing
+            export REMOTE_KEYSTORE="$RUNNER_TEMP/remote-ci.p12"
+            keytool -genkeypair -keystore "$REMOTE_KEYSTORE" -storetype PKCS12 -storepass "$REMOTE_KEYSTORE_PASS" -alias remote -keyalg RSA -keysize 3072 -validity 365 -dname 'CN=Temporary CI'
+          else
+            export REMOTE_KEYSTORE="$RUNNER_TEMP/remote.p12"
+            umask 077
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$REMOTE_KEYSTORE"
+          fi
+          trap 'rm -f "$REMOTE_KEYSTORE"' EXIT
+          ./remote/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vikings-remote
+          path: |
+            remote/build/vikings-remote.apk
+            remote/build/vikings-remote.apk.sha256
+          retention-days: 14

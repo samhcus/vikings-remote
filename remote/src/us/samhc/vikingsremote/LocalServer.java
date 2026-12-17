@@ -1,0 +1,101 @@
+package us.samhc.vikingsremote;
+
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Bounded, same-origin LAN HTTP server. No shell, proxy URLs or file routes. */
+public final class LocalServer implements Closeable {
+    public interface Gateway {
+        boolean reachable();
+        boolean paired();
+        void startPairing() throws Exception;
+        boolean verifyPin(String body) throws Exception;
+        String control(String route,String body) throws Exception;
+    }
+    public static final class Problem extends Exception {
+        public final int status; public Problem(int status,String message){super(message);this.status=status;}
+    }
+    private final Gateway tv;
+    private final Sessions sessions;
+    private final Map<String,byte[]> assets;
+    private final ServerSocket server;
+    private volatile boolean running=true;
+    private volatile long generation=0;
+    private final Object access=new Object();
+    private final Set<Socket> sockets=ConcurrentHashMap.newKeySet();
+    private final ThreadPoolExecutor pool=new ThreadPoolExecutor(2,4,30,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(8));
+    private long window=0;private int attempts=0;
+    public LocalServer(int port,Gateway tv,Sessions sessions,Map<String,byte[]> assets) throws IOException {
+        this.tv=tv;this.sessions=sessions;this.assets=assets;server=new ServerSocket();
+        server.setReuseAddress(true);server.bind(new InetSocketAddress("0.0.0.0",port),8);
+    }
+    public int port(){return server.getLocalPort();}
+    public void forgetAll(Runnable resetNative){synchronized(access){generation++;sessions.clear();resetNative.run();}}
+    public void run(){
+        while(running){try {final Socket s=server.accept();s.setSoTimeout(5000);sockets.add(s);final long acceptedGeneration=generation;
+            try{pool.execute(()->handle(s,acceptedGeneration));}catch(RejectedExecutionException e){sockets.remove(s);s.close();}
+        }catch(IOException e){if(!running)return;}}
+    }
+    private synchronized void pairingLimit() throws Problem {
+        long now=System.currentTimeMillis();if(now-window>300000){window=now;attempts=0;}
+        if(++attempts>10)throw new Problem(429,"Too many pairing attempts. Wait five minutes.");
+    }
+    private static String line(InputStream in,int max)throws IOException{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();int c;
+        while((c=in.read())!=-1){if(c=='\n')break;if(out.size()>=max)throw new IOException("Header too long");out.write(c);}
+        if(c==-1 && out.size()==0)throw new EOFException();
+        return new String(out.toByteArray(),StandardCharsets.US_ASCII).replaceAll("\\r$","");
+    }
+    private static String cookie(String value){
+        if(value!=null)for(String pair:value.split(";")){String p=pair.trim();if(p.startsWith("vr_session="))return p.substring(11);}return null;
+    }
+    private void handle(Socket socket,long acceptedGeneration){
+        Socket s=socket;
+        try{
+            InetAddress peer=s.getInetAddress();if(!peer.isSiteLocalAddress()&&!peer.isLoopbackAddress()){respond(s,403,"application/json","{\"error\":\"Home network only\"}",null);return;}
+            InputStream in=s.getInputStream();String[] first=line(in,1024).split(" ");
+            if(first.length!=3||!first[2].equals("HTTP/1.1"))throw new Problem(400,"Invalid request");
+            Map<String,String> headers=new HashMap<>();int length=0;
+            while(true){String h=line(in,2048);length+=h.length();if(length>8192)throw new Problem(431,"Headers too large");if(h.isEmpty())break;
+                int colon=h.indexOf(':');if(colon<1)throw new Problem(400,"Invalid header");String k=h.substring(0,colon).toLowerCase(Locale.US);
+                if(headers.put(k,h.substring(colon+1).trim())!=null)throw new Problem(400,"Duplicate header");}
+            String host=headers.get("host");String expected=s.getLocalAddress().getHostAddress()+":"+port();
+            if(!expected.equals(host))throw new Problem(403,"Open the address shown on your TV");
+            if(headers.containsKey("transfer-encoding"))throw new Problem(400,"Unsupported request framing");
+            if(first[0].equals("GET")&&assets.containsKey(first[1])){
+                byte[] data=assets.get(first[1]);String type=first[1].endsWith(".css")?"text/css":first[1].endsWith(".js")?"text/javascript":first[1].endsWith(".svg")?"image/svg+xml":first[1].endsWith(".webmanifest")?"application/manifest+json":"text/html";
+                respond(s,200,type,data,null);return;
+            }
+            if(!first[0].equals("POST")||!first[1].startsWith("/api/"))throw new Problem(404,"Not found");
+            if(!("http://"+host).equals(headers.get("origin")))throw new Problem(403,"Use this remote directly");
+            if(!headers.getOrDefault("content-type","").split(";")[0].trim().equals("application/json"))throw new Problem(415,"JSON required");
+            int n;try{n=Integer.parseInt(headers.getOrDefault("content-length","-1"));}catch(NumberFormatException e){throw new Problem(400,"Invalid length");}
+            if(n<0||n>4096)throw new Problem(413,"Request too large");byte[] bytes=new byte[n];int pos=0;
+            while(pos<n){int count=in.read(bytes,pos,n-pos);if(count<0)throw new IOException("Truncated body");pos+=count;}
+            String body=new String(bytes,StandardCharsets.UTF_8);String route=first[1];
+            synchronized(access){
+            if(!running||acceptedGeneration!=generation)throw new Problem(401,"Pairing was reset. Reload the remote.");String token=cookie(headers.get("cookie"));boolean valid=sessions.valid(token);
+            if(route.equals("/api/status")){respond(s,200,"application/json","{\"paired\":"+(valid&&tv.paired())+",\"reachable\":"+tv.reachable()+"}",null);return;}
+            if(route.equals("/api/pair/start")){pairingLimit();tv.startPairing();respond(s,200,"application/json","{\"ok\":true}",null);return;}
+            if(route.equals("/api/pair/verify")){
+                pairingLimit();if(!tv.verifyPin(body))throw new Problem(400,"That code was not accepted. Show a new code and try again.");
+                String key=sessions.issue();respond(s,200,"application/json","{\"ok\":true}","vr_session="+key+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");return;}
+            if(!valid||!tv.paired())throw new Problem(401,"Pair this phone with your TV first");
+            if(route.equals("/api/forget")){sessions.forget(token);respond(s,200,"application/json","{\"ok\":true}","vr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");return;}
+            if(!Arrays.asList("/api/key","/api/media","/api/app","/api/text").contains(route))throw new Problem(404,"Not found");
+            respond(s,200,"application/json",tv.control(route,body),null);
+            }
+        }catch(Exception e){try{if(!socket.isClosed())respond(socket,e instanceof Problem?((Problem)e).status:503,"application/json","{\"error\":\""+safe(e instanceof Problem?e.getMessage():"TV is not reachable. Turn it on and try again.")+"\"}",null);}catch(Exception ignored){}}finally{sockets.remove(socket);try{socket.close();}catch(Exception ignored){}}
+    }
+    private static String safe(String s){return s.replace("\\","\\\\").replace("\"","\\\"").replace("\n"," ").replace("\r"," ");}
+    private static void respond(Socket s,int status,String type,String text,String cookie)throws IOException{respond(s,status,type,text.getBytes(StandardCharsets.UTF_8),cookie);}
+    private static void respond(Socket s,int status,String type,byte[] bytes,String cookie)throws IOException{
+        String h="HTTP/1.1 "+status+" Response\r\nContent-Type: "+type+"; charset=utf-8\r\nContent-Length: "+bytes.length+"\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\r\n";
+        if(status==429)h+="Retry-After: 300\r\n";if(cookie!=null)h+="Set-Cookie: "+cookie+"\r\n";
+        OutputStream out=s.getOutputStream();out.write((h+"\r\n").getBytes(StandardCharsets.US_ASCII));out.write(bytes);out.flush();
+    }
+    public void close()throws IOException{running=false;generation++;server.close();for(Socket socket:sockets){try{socket.close();}catch(IOException ignored){}}sockets.clear();pool.shutdownNow();}
+}

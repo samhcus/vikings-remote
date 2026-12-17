@@ -1,0 +1,9 @@
+remote/build/
+.private/
+*.apk
+*.p12
+*.key
+*.keystore
+*.log
+node_modules/
+.playwright-cli/
