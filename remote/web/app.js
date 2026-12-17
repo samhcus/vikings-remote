@@ -70,7 +70,7 @@ $('show-code').addEventListener('click',async()=>{
 $('pair-form').addEventListener('submit',async e=>{
   e.preventDefault();if(cooldown||!pairingOpen)return;const pin=$('pin').value.trim();if(!/^\d{4}$/.test(pin)){message('Enter the four-digit TV code.');return;}
   const submit=$('pair-form').querySelector('button');submit.disabled=true;
-  try{await api('pair/verify',{pin});$('pin').value='';await check();}
+  try{await api('pair/verify',{pin});$('pin').value='';await check();if(paired&&reachable)document.querySelector('.ok').focus({preventScroll:true});}
   catch(error){message(error.message);$('pin').select();}finally{state();}
 });
 $('reconnect').addEventListener('click',check);
