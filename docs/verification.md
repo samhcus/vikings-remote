@@ -156,3 +156,30 @@ connection to5555 failed while8765 remained available; the paired status and
 native Home command still succeeded. The TV reported awake, quiet mode off and
 no test timer remaining. Physical iPhone Safari/home-screen acceptance and
 long-term unattended endurance remain separate checks.
+
+## Phone background candidate, 0.3.0
+
+The photo-background feature is prepared on `feature/photo-backgrounds`; it
+has not yet been installed on the TV. Signed CI
+[49982868506](https://github.com/samhcus/vikings-remote/actions/runs/49982868506)
+passed the Java socket, image-policy and transaction checks and built the APK.
+The first candidate build exposed an omitted test dependency in the standalone
+workflow compile list; that list now includes the photo policy/store tests.
+
+Regression cases cover authorization before body allocation, exact Host and
+Origin, 6 MiB limits, MIME enforcement, one upload in flight, ordinary control
+during a stalled upload, reset revocation after body acceptance, and no photo
+GET route. File tests cover replacement cache invalidation, unrelated launcher
+settings, injected partial-commit rollback, process-interruption recovery and
+preservation of original motion bytes.
+
+Chromium with mocked TV responses exercised the 320/390px layouts, raster
+rejection, centered 16:9 preparation without upscaling, preview/upload byte
+identity, explicit Set only, cancel, replacement, motion restore, unavailable
+permission, older APK, offline/uncertain upload results and serialized requests.
+This does not establish iPhone Safari/HEIC behavior or actual TV file access.
+
+Still required: install the stable-signed candidate with ADB temporarily
+available, grant storage access, prove actual Home and screensaver photo
+replacement/refresh, preserve the foreground app, restore cinematic motion,
+and verify restart persistence. Close ADB after device verification.
