@@ -1,17 +1,84 @@
-# 0.2 candidate verification
+# 0.2 verification
 
-Candidate source is in PR3 (feature/norse-evenings). It is not the installed
-0.1 release until the hardware checks below are completed.
+Hardware: Toshiba AFTKMST12 / Fire OS 6.7.1.0 / Android 7.1.2 / SDK25 / ARMv7.
+Checked 2026-12-17 UTC. The Apple-style Remote/More UI replaces the earlier themed Evening candidate.
 
-- Java socket/session and new timer/quiet-volume/video-link policies compile
-  and pass in CI. The signed Android companion builds successfully.
-- The phone Evening tab, timer clock skew/replacement/cancellation, confirmed
-  quiet/ambient state, YouTube validation, touchpad gestures/cancellation,
-  offline/reconnect and old-APK fallback pass mocked Chromium checks at320px.
-- TV installation, native Canvas rendering, actual quiet restoration, real
-  YouTube handoff, sleep/wake and reboot persistence remain pending temporary
-  installation access. No hardware success for these new features is claimed.
-- The original remote stays installed and its paired control endpoint is live.
+## Observed on the TV
+
+- Signed companion updates retain the existing browser pairing. The foreground
+  service now restarts automatically after a package update without opening setup.
+- Quiet mode lowered media volume25% to12%, stayed capped after volume-up, and
+  restored the saved25% when disabled. It never raises an already quiet volume.
+- A real one-minute alarm reached screen-asleep state and cleared its deadline.
+  Fifteen/thirty-minute replacement and cancellation also changed the actual
+  stored deadline as expected. Pause was requested; playback pause in every app
+  is not independently established by these tests.
+- Standby and phone wake changed the actual interactive state false → true.
+  Longer standby and current-version reboot checks are recorded separately below.
+- YouTube video handoff opened SmartTube's PlaybackActivity. That establishes
+  the correct app/intent; it does not prove that a particular stream started.
+- Art mode renders local video behind the clock, changes artwork between
+  captures, and exits to the themed Home from phone or physical Back/OK.
+  A fixed JPEG supplies immediate startup and reduced motion.
+- Native app library shows eight installed user apps. The phone shortcut opens
+  that activity; the management menu reaches Android's uninstall confirmation.
+  Confirmation was cancelled, preserving the app. Flicky's remote-friendly
+  catalog loads; a complete store download/install cycle is not claimed here.
+
+## Browser, build and review
+
+- Java HTTP/session tests and timer/volume/URL policies pass in signed Android
+  CI. Versioned static asset tests check query paths, MIME, no-store, and retained
+  Host checks. GET queries never expose API controls.
+- Chromium mocks at320/390px cover Remote/More, confirmed Power state,
+  rapid taps, held buttons/release, cancelled touchpad gestures, paired/offline
+  states, recovery, timers, quiet mode, YouTube validation and old APK fallback.
+  Independent mobile-touch checks observed two commands for two taps and viewport
+  scale1. Visible touch targets are at least44px and no horizontal overflow occurs.
+- The Apple-style neutral interface has functional labels; help is behind Connection.
+  Updated icon is an original monochrome raven mark. Screenshots use demo data.
+- Independent security review found no new authorization/SSRF/removal bypass.
+  Review corrections include stale timer-dispatch protection and cancelling
+  the delayed Home callback if a user navigates away from the wake window.
+
+## Compatibility corrections and limits
+
+On this TV the native power key endpoint failed, and a window flag alone failed
+one extended-standby trial. The companion now uses a private Activity and a
+user-triggered legacy screen wake lock, released after900ms with a three-second
+hard timeout. Standby status checks avoid probing the native remote socket. It needs a running,
+network-reachable TV; it cannot boot an unplugged device or revive disabled Wi-Fi.
+
+VideoView produced a black video layer on this Fire OS even though Home played
+that same file. TextureView with an owned MediaPlayer, immediate JPEG poster and
+lifecycle release fixed the observed rendering. A first successful foreground
+transition alone would not have proven video rendering.
+
+Actual iPhone Safari magnification, Add to Home Screen and its cached launch icon
+still require physical client confirmation. Browser emulation is not that proof.
+Long-term endurance, arbitrary store apps and other TV models are not certified.
+No Cync/Google Home bridge, voice assistant or VPS service was added in this pass.
+
+## Startup and motion-background checks
+
+The final personal TV setup supersedes the character-art slideshow with genuine
+4K aerial footage, encoded at3840x2160/24fps with smooth fades and no audio. The
+90-second loop is25,891,594bytes. Source footage, encoded loop and TV screenshots
+remain local-only. The Home and Art mode use local copies; no VPS service was added.
+
+A full reboot retained browser pairing, the exact future timer deadline, quiet
+mode and the themed Home. Boot delivery initially waited behind third-party
+receivers, and the first native command could precede native API readiness. The
+companion now uses a short, higher-priority boot receiver and waits for the
+native port within a bounded startup budget. Current runtime source is`a959158`; its signed CI build and full hardware
+restart checks are recorded below.
+
+A first extended-standby window-only wake returned409. A later long test was
+inconclusive because the TV was already awake at the final observation. These
+are not claimed as a successful five-minute unattended wake test. The final
+standby fix avoids native socket probes while asleep. In a controlled test the
+TV remained asleep at10/20/30/40seconds with status polling active, then the
+paired wake command and a subsequent status read both confirmed awake.
 
 # 0.1 verified baseline
 
@@ -64,3 +131,13 @@ and other TV models remain unverified. A powered-off TV cannot run a web server.
 The browser hop is trusted-LAN plain HTTP. It is not safe on hostile Wi-Fi and
 must never be exposed through an Internet port-forward or cloud tunnel. GitHub
 contains source and release binaries, not TV credentials or signing-key backups.
+
+## Final runtime build
+
+Signed CI [49978887684](https://github.com/samhcus/vikings-remote/actions/runs/49978887684)
+passed for runtime source`a959158`. The installed APK is1934696bytes,
+SHA256`9c535f31e97383d6d29574995e2aef973f66bab46867d4af57b48c4fdc41b271`. A fresh full reboot retained
+pairing, exact timer deadline and quiet mode; Home was the startup activity and
+the first final-build Home command succeeded. Volume returned to its original
+level and the test timer was cancelled. No package/setup activity had to be
+opened manually after boot.
