@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=false, cooldown=0;
-let pairingOpen=false, features=null, serverOffset=0, selectedTab='remote', mutationVersion=0;
+let pairingOpen=false, features=null, serverOffset=0, mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
 let mode='touchpad', requestTail=Promise.resolve();
 let rapidQueue=[], rapidRunning=false, rapidBusy=false;
@@ -10,6 +10,7 @@ let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFai
 let settingsOpen=false, editing=false;
 let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null, nowPlayingLoading=false;
 const defaultGroupOrder=['playback','volume','navigation'];
+const mediaPanel=document.createElement('section');mediaPanel.id='media-panel';mediaPanel.setAttribute('aria-label','Media controls');
 let groupOrder=[...defaultGroupOrder];
 const validOrder=saved=>saved&&Array.isArray(saved.order)&&saved.order.length===3&&new Set(saved.order).size===3&&saved.order.every(id=>defaultGroupOrder.includes(id));
 try{
@@ -70,20 +71,19 @@ function renderPanels(){
   $('controls').hidden=!paired||settingsOpen;
   $('evening').hidden=!paired||!features;
   $('settings').hidden=!settingsOpen;
-  for(const name of ['remote','settings']){
-    const selected=selectedTab===name;$('tab-'+name).setAttribute('aria-selected',String(selected));$('tab-'+name).tabIndex=selected?0:-1;
-  }
+  $('settings-open').setAttribute('aria-expanded',String(settingsOpen));
+  $('settings-open').setAttribute('aria-label',settingsOpen?'Close settings':'Settings');
+  $('settings-open').title=settingsOpen?'Back to remote':'Settings';
 }
 function switchTab(tab,focus=false){
   endEdit();clearRapid();held=false;stopHold();cancelGesture();
   $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
-  selectedTab=tab==='settings'?'settings':'remote';settingsOpen=selectedTab==='settings';state();
+  settingsOpen=tab==='settings';state();
   window.scrollTo(0,0);
   if(focus)$(settingsOpen?'settings-title':'remote-title').focus({preventScroll:true});
 }
 function renderFeatures(){
   const supported=!!features;
-  $('view-tabs').hidden=false;
   $('edit-layout').disabled=!paired||!reachable;
   $('power-tv').hidden=!paired||!features?.power;
   $('power-tv').disabled=!canAct()||rapidRunning||powerPending!==null;
@@ -264,10 +264,6 @@ pad.addEventListener('keydown',e=>{
   const key={ArrowUp:'dpad_up',ArrowDown:'dpad_down',ArrowLeft:'dpad_left',ArrowRight:'dpad_right',Enter:'select',' ':'select'}[e.key];
   if(key){e.preventDefault();if(!e.repeat)queueRapid('key',{key});}
 });
-for(const tab of ['remote','settings']){
-  $('tab-'+tab).addEventListener('click',()=>switchTab(tab,true));
-  $('tab-'+tab).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const target=e.key==='Home'?'remote':e.key==='End'?'settings':tab==='remote'?'settings':'remote';switchTab(target);$('tab-'+target).focus();}});
-}
 $('ambient-toggle').addEventListener('click',()=>command('ambient',{enabled:!features.ambient,motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches},$('ambient-toggle')));
 $('night-toggle').addEventListener('click',()=>command('night',{enabled:!features.night},$('night-toggle')));
 document.querySelectorAll('[data-minutes]').forEach(button=>button.addEventListener('click',async()=>{
@@ -532,12 +528,14 @@ function programmeTime(item){
   return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
 }
 function renderChannels(){
-  $('live-tv').hidden=!paired||!features?.channels;
+  $('live-tv').hidden=!paired;
   $('channels-open').disabled=!canAct()||channelsLoading||channelTuning;
-  $('now-playing').hidden=!nowPlaying;
-  $('now-channel').textContent=nowPlaying?nowPlaying.channelName+(nowPlaying.playing?'':' · Paused'):'';
-  $('now-title').textContent=nowPlaying?.title||'Live TV';
-  $('now-time').textContent=programmeTime(nowPlaying);
+  $('now-playing').hidden=false;
+  $('channels-open').hidden=!features?.channels;
+  $('live-tv').classList.toggle('idle',!nowPlaying);
+  $('now-channel').textContent=nowPlaying?nowPlaying.channelName+(nowPlaying.playing?'':' · Paused'):'Now playing';
+  $('now-title').textContent=nowPlaying?.title||(nowPlaying?'Live TV':'Nothing playing');
+  $('now-time').textContent=programmeTime(nowPlaying);$('now-time').hidden=!$('now-time').textContent;
   $('channels-loading').hidden=!channelsLoading&&!channelTuning;
   $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
   $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
@@ -613,9 +611,16 @@ $('channel-watch').addEventListener('click',async()=>{
   finally{channelTuning=false;renderChannels();refreshNowPlaying();}
 });
 function renderGroupOrder(){
-  for(const [index,id] of groupOrder.entries()){
-    const group=document.querySelector('[data-group="'+id+'"]');
-    $('remote-groups').append(group);
+  const groups=groupOrder.map(id=>document.querySelector('[data-group="'+id+'"]'));
+  const live=$('live-tv');
+  if(!editing&&groupOrder[groupOrder.length-1]==='navigation'){
+    mediaPanel.replaceChildren(live,...groups.slice(0,-1));
+    $('remote-groups').replaceChildren(mediaPanel,groups[groups.length-1]);
+  }else{
+    $('controls').insertBefore(live,$('layout-toolbar'));
+    $('remote-groups').replaceChildren(...groups);
+  }
+  for(const [index,group] of groups.entries()){
     group.querySelector('[data-move="-1"]').disabled=index===0;
     group.querySelector('[data-move="1"]').disabled=index===groupOrder.length-1;
   }
@@ -625,19 +630,22 @@ function endEdit(){
   editing=false;
   $('controls').classList.remove('editing');$('layout-toolbar').hidden=true;
   document.querySelectorAll('.group-moves').forEach(element=>element.hidden=true);
+  renderGroupOrder();
 }
 function beginEdit(){
   if(!paired||!reachable)return;
   held=false;stopHold();cancelGesture();clearRapid();
   $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
-  settingsOpen=false;selectedTab='remote';editing=true;
+  settingsOpen=false;editing=true;
   $('controls').classList.add('editing');$('layout-toolbar').hidden=false;
   document.querySelectorAll('.group-moves').forEach(element=>element.hidden=false);
   $('layout-announcement').textContent='Editing layout. Use Move up and Move down to arrange the three groups. TV controls are paused.';
   renderGroupOrder();state();$('layout-done').focus({preventScroll:true});
 }
+$('settings-open').addEventListener('click',()=>{switchTab(settingsOpen?'remote':'settings',true);});
+$('settings-back').addEventListener('click',()=>{switchTab('remote');$('settings-open').focus({preventScroll:true});});
 $('edit-layout').addEventListener('click',beginEdit);
-$('layout-done').addEventListener('click',()=>{endEdit();state();$('tab-remote').focus({preventScroll:true});});
+$('layout-done').addEventListener('click',()=>{endEdit();state();$('settings-open').focus({preventScroll:true});});
 $('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Playback, Volume, Navigation.';});
 for(const button of document.querySelectorAll('[data-move]'))button.addEventListener('click',()=>{
   if(!editing)return;
