@@ -442,3 +442,25 @@ Signed CI50162042009/sourceefee0825cba5660932dde060a30dda0f69bf19e4 passed.
 APK SHA256 `1278823c88f5b4a41acac3170c78ddd7a50d0ecefcc92e66b71dcbe3e07e2e49`.
 Installed0.5.3; every TV-served frontend asset matched the APK and ADB1 verified.
 The native backend is unchanged. No playback or personal-photo access was needed.
+
+
+## 0.5.4 compact bottom stack and uniform buttons
+
+The owner clarified that the entire control cluster belongs together at the
+bottom; expanding the pad was wrong. Normal pad height is184px,154px on short
+screens. Exact rows: Back/Home/Menu/Keyboard; Rewind/Pause/Play/Fast-forward;
+Volume-down/Volume-up/Mute-toggle/Channels. All twelve controls share the filled
+nav-row style, equal four-column sizing,12px corners,44px height and8px gaps.
+Channels is an icon with an accessible label; mute reflects Mute/Unmute state.
+No wrapper panel, Now Playing, status polling, bottom tabs or hold editing.
+
+Version3 layout storage installs the requested default once, then preserves
+subsequent explicit edits. Settings retains all tools. Root inspected the rendered
+390px preview; frontend and independent390x844/320x568 checks passed exact row
+order/style,184/154px pad, bottom inset12px, no scroll/overflow, native channels,
+keyboard, mute state, migration/edit persistence and zero commands while editing.
+
+Signed CI50164395350/source52107d5d1030270b16dd6f5eb08f630e924b672f passed.
+APK SHA256 `4b76bc39c7106a1424dd473ba57de746117261cd3569f612fd7c45b2ce804f82`.
+Installed0.5.4; all TV-served frontend assets matched the signed APK, version and
+ADB1 verified. Native backend unchanged; physical Safari remains owner-side.

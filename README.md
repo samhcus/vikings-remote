@@ -18,6 +18,8 @@ Settings contains the Background picker, app management, Screensaver, Quiet mode
 Timer, navigation mode and connection help. Use Settings → Edit layout to
 rearrange Navigation, Playback and Volume. Group labels do not enter editing.
 The order is saved on that phone. Editing does not send TV commands.
+Peer controls share filled rounded rectangles,12px corners,44px minimum targets,
+clean outline icons and8px gaps.
 
 
 When dumbtv home is installed, Home opens it directly; otherwise it uses native Home.
