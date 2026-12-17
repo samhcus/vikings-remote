@@ -7,7 +7,22 @@ public final class KodiWireTest {
         try{KodiWire.frame(new StringReader(text));throw new AssertionError("malformed frame accepted");}
         catch(IOException expected){}
     }
+    static void trickledReply()throws Exception{
+        java.net.ServerSocket server=new java.net.ServerSocket(19091,1,java.net.InetAddress.getByName("127.0.0.1"));
+        java.util.concurrent.atomic.AtomicReference<java.net.Socket> accepted=new java.util.concurrent.atomic.AtomicReference<>();
+        Thread peer=new Thread(()->{
+            try(java.net.Socket socket=server.accept()){
+                accepted.set(socket);new BufferedReader(new InputStreamReader(socket.getInputStream())).readLine();
+                byte[] message=("{\"id\":42,\"result\":\""+new String(new char[100]).replace('\0','x')+"\"}").getBytes("UTF-8");
+                for(byte b:message){socket.getOutputStream().write(b);socket.getOutputStream().flush();Thread.sleep(70);}
+            }catch(Exception expected){}
+        });peer.setDaemon(true);peer.start();long start=System.nanoTime();
+        try{KodiWire.request("{}",value->true);throw new AssertionError("trickling reply outlasted deadline");}
+        catch(java.net.SocketTimeoutException expected){require((System.nanoTime()-start)<4500000000L,"total request deadline enforced");}
+        finally{server.close();if(accepted.get()!=null)accepted.get().close();peer.interrupt();peer.join(1000);}
+    }
     public static void main(String[] args)throws Exception{
+        trickledReply();
         String first="{\"method\":\"OnChange\",\"params\":{\"label\":\"a } [ \\\" 日本語\"}}";
         String second="{\"id\":42,\"result\":[{\"channel\":\"Cartoon Network\"}]}";
         Reader stream=new StringReader(" \n"+first+"\r\n"+second);
