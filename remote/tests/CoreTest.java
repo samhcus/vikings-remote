@@ -9,6 +9,7 @@ public final class CoreTest {
     static class TV implements LocalServer.Gateway {
         boolean paired;int presses;
         public boolean reachable(){return true;}public boolean paired(){return paired;}
+        public String features(){return "{\"ambientSupported\":true,\"volume\":23}";}
         public void startPairing(){}
         public boolean verifyPin(String body){paired=body.equals("{\"pin\":\"1234\"}");return paired;}
         public String control(String route,String body)throws Exception {if(body.contains("unknown"))throw new LocalServer.Problem(400,"Unknown button");presses++;return "{\"ok\":true}";}
@@ -65,6 +66,8 @@ public final class CoreTest {
         try{
             int port=server.port();String host="127.0.0.1:"+port,origin="http://"+host;
             require(request(port,host,origin,"/api/key","{}",null).startsWith("HTTP/1.1 401"),"anonymous controls denied");
+            for(String feature:new String[]{"ambient","night","timer","youtube","wake"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
+            require(!request(port,host,origin,"/api/status","{}",null).contains("ambientSupported"),"evening metadata requires pairing");
             require(request(port,host,"http://attacker.invalid","/api/pair/start","{}",null).startsWith("HTTP/1.1 403"),"cross-site pairing denied");
             require(request(port,"attacker.invalid",origin,"/api/status","{}",null).startsWith("HTTP/1.1 403"),"DNS rebinding denied");
             require(request(port,host,null,"/api/status","{}",null).startsWith("HTTP/1.1 403"),"missing Origin denied");
@@ -72,6 +75,7 @@ public final class CoreTest {
             String pair=request(port,host,origin,"/api/pair/verify","{\"pin\":\"1234\"}",null);require(pair.startsWith("HTTP/1.1 200"),"correct PIN accepted");
             String cookie=null;for(String line:pair.split("\r\n"))if(line.startsWith("Set-Cookie: ")){require(line.contains("HttpOnly")&&line.contains("SameSite=Strict"),"cookie flags");cookie=line.substring(12).split(";")[0];}
             require(cookie!=null,"browser cookie issued");
+            require(request(port,host,origin,"/api/status","{}",cookie).contains("ambientSupported"),"paired status includes device features");
             require(request(port,host,origin,"/api/key","{}",cookie).startsWith("HTTP/1.1 200")&&tv.presses==1,"paired controls accepted");
             require(request(port,host,origin,"/api/key","{\"key\":\"unknown\"}",cookie).startsWith("HTTP/1.1 400"),"gateway error remains a structured response");
             require(request(port,host,origin,"/api/key",String.join("",Collections.nCopies(4097,"x")),cookie).startsWith("HTTP/1.1 413"),"oversize body denied");

@@ -3,7 +3,15 @@ package us.samhc.vikingsremote;
 /** Contract/risk checks: hostile links, no raised quiet volume and stale alarms. */
 public final class EveningTest {
     private static void require(boolean value,String name){if(!value)throw new AssertionError(name);}
-    public static void main(String[] args){
+    public static void main(String[] args)throws Exception{
+        TimerGuard guard=new TimerGuard();long stale=guard.current();
+        java.util.concurrent.CountDownLatch paused=new java.util.concurrent.CountDownLatch(1),resume=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger sleeps=new java.util.concurrent.atomic.AtomicInteger();
+        Thread callback=new Thread(()->{paused.countDown();try{resume.await();if(guard.begin(stale)){sleeps.incrementAndGet();guard.finish(stale);}}catch(InterruptedException e){throw new AssertionError(e);}});
+        callback.start();paused.await();guard.change();resume.countDown();callback.join(2000);require(!callback.isAlive()&&sleeps.get()==0,"canceled or replaced callback cannot sleep TV after pause");
+        long current=guard.current();require(guard.begin(current),"current timer dispatches");
+        try{guard.change();throw new AssertionError("cancellation reported during irreversible dispatch");}catch(IllegalStateException expected){}
+        guard.finish(current);guard.change();require(!guard.begin(current),"finished old generation stays invalid after replacement");
         long now=1700000000000L;
         require(EveningRules.deadline(now,0)==0,"cancel has no deadline");
         require(EveningRules.deadline(now,30)==now+1800000L,"timer uses absolute TV deadline");

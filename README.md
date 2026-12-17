@@ -14,6 +14,28 @@ It uses the TV's native PIN-paired remote API rather than developer input contro
 
 *Phone interface shown with demo connection state.*
 
+## Evening, on the TV
+
+The 0.2 candidate adds a small home-cinema experience with no new server:
+
+- **The fjord:** the Norse artwork, a slowly moving aurora and a large local clock.
+  Opening it requests playback pause; Back, OK or a direction returns home.
+- **Quiet mode:** caps media volume at 12% without raising an already quiet TV.
+  Turning it off restores the saved previous level. It is a volume limit, not
+  audio compression or normalization.
+- **Sleep timer:** a real TV-owned 15/30/60/90-minute deadline, replaceable and
+  cancellable from the phone. It requests pause and sleep when due; future
+  deadlines survive restarts, expired deadlines do not put a newly booted TV to sleep.
+- **YouTube handoff:** paste a YouTube video link and open it in the existing
+  SmartTube app. Tracking/redirect parameters are discarded; arbitrary websites
+  are never fetched or proxied by the companion.
+- **Faster navigation:** Buttons/Touchpad modes and a shortcut to the existing
+  Windows/Chrome Cast receiver.
+
+<img src="docs/evening.png" width="280" alt="Evening controls shown with demo state">
+
+*Candidate interface in demo state. See verification for build and hardware gates.*
+
 ## Use it
 
 1. Get the APK from [Releases](https://github.com/samhcus/vikings-remote/releases), or build it yourself. Sideload it

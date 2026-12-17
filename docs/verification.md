@@ -1,4 +1,19 @@
-# Verification status
+# 0.2 candidate verification
+
+Candidate source is in PR3 (feature/norse-evenings). It is not the installed
+0.1 release until the hardware checks below are completed.
+
+- Java socket/session and new timer/quiet-volume/video-link policies compile
+  and pass in CI. The signed Android companion builds successfully.
+- The phone Evening tab, timer clock skew/replacement/cancellation, confirmed
+  quiet/ambient state, YouTube validation, touchpad gestures/cancellation,
+  offline/reconnect and old-APK fallback pass mocked Chromium checks at320px.
+- TV installation, native Canvas rendering, actual quiet restoration, real
+  YouTube handoff, sleep/wake and reboot persistence remain pending temporary
+  installation access. No hardware success for these new features is claimed.
+- The original remote stays installed and its paired control endpoint is live.
+
+# 0.1 verified baseline
 
 Checked 2026-12-17 UTC. Hardware: Toshiba AFTKMST12 / Fire OS6.7.1.0 /
 Android7.1.2 / SDK25 / ARMv7. APK0.1.0 from source `34b5dcd`.

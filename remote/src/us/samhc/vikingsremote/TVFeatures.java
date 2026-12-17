@@ -49,7 +49,7 @@ public final class TVFeatures implements LocalServer.Gateway {
             else if(was){int before=prefs.getInt("night_before",audio.getStreamVolume(AudioManager.STREAM_MUSIC));prefs.edit().putBoolean("night",false).remove("night_before").commit();setVolume(before);}
         }else if(route.equals("/api/timer")){
             Object minutes=input.opt("minutes");if(!(minutes instanceof Integer))throw new LocalServer.Problem(400,"Choose a sleep duration");
-            try{SleepTimer.set(context,(Integer)minutes);}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}
+            try{SleepTimer.set(context,(Integer)minutes);}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}catch(IllegalStateException e){throw new LocalServer.Problem(409,e.getMessage());}
         }else if(route.equals("/api/ambient")){
             if(!input.has("enabled")||!(input.get("enabled") instanceof Boolean))throw new LocalServer.Problem(400,"Choose ambience on or off");
             if(input.getBoolean("enabled")){
