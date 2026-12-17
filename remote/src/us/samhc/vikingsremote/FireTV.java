@@ -47,7 +47,7 @@ public final class FireTV implements LocalServer.Gateway {
         // Its exact certificate is pinned after successful on-screen PIN verification.
         connection.setHostnameVerifier((host,session)->host.equals("127.0.0.1"));
         connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(1500);connection.setReadTimeout(3500);
-        connection.setRequestMethod(method);connection.setRequestProperty("X-Api-Key","0987654321");connection.setRequestProperty("User-Agent","okhttp/4.10.0");connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+        connection.setRequestMethod(method);connection.setRequestProperty("Connection","close");connection.setRequestProperty("X-Api-Key","0987654321");connection.setRequestProperty("User-Agent","okhttp/4.10.0");connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
         if(auth)connection.setRequestProperty("X-Client-Token",prefs.getString("tv_token",""));
         try{
             if(method.equals("POST")){connection.setDoOutput(true);byte[] bytes=(body==null?"":body.toString()).getBytes("UTF-8");connection.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=connection.getOutputStream()){out.write(bytes);}}
