@@ -66,9 +66,16 @@ public final class AmbientActivity extends Activity {
             // Wide, low-contrast ribbons. Eight frames/second; no animation when paused.
             for(int band=0;band<3;band++){
                 float y=h*(.15f+band*.075f),shift=(float)Math.sin(phase+band)*h*.025f;
-                ribbon.reset();ribbon.moveTo(-w*.1f,y+shift);ribbon.cubicTo(w*.18f,y-h*.12f,w*.43f,y+h*.12f,w*.65f,y-h*.03f);ribbon.cubicTo(w*.82f,y-h*.15f,w*.96f,y+h*.06f,w*1.12f,y-h*.02f);
-                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(h*(.035f-band*.005f));paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(Color.argb(16-band*3,118,222,184));canvas.drawPath(ribbon,paint);
-                paint.setStrokeWidth(h*.008f);paint.setColor(Color.argb(20-band*4,166,231,207));canvas.drawPath(ribbon,paint);
+                float depth=h*(.12f-band*.015f);
+                ribbon.reset();ribbon.moveTo(-w*.1f,y+shift);
+                ribbon.cubicTo(w*.18f,y-h*.12f+shift,w*.43f,y+h*.12f,w*.65f,y-h*.03f);
+                ribbon.cubicTo(w*.82f,y-h*.15f,w*.96f,y+h*.06f+shift,w*1.12f,y-h*.02f);
+                ribbon.lineTo(w*1.12f,y+depth);
+                ribbon.cubicTo(w*.91f,y+depth*.25f,w*.78f,y+depth*.8f,w*.65f,y+depth*.55f);
+                ribbon.cubicTo(w*.43f,y+depth*1.4f,w*.18f,y+depth*.2f,-w*.1f,y+depth);ribbon.close();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new LinearGradient(0,y-h*.14f,0,y+depth*1.5f,new int[]{Color.TRANSPARENT,Color.argb(31-band*5,127,225,191),Color.TRANSPARENT},new float[]{0,.48f,1},Shader.TileMode.CLAMP));
+                canvas.drawPath(ribbon,paint);paint.setShader(null);
             }
             paint.setStyle(Paint.Style.FILL);stars.setSeed(47);for(int i=0;i<35;i++){paint.setColor(Color.argb(30+stars.nextInt(35),230,240,232));canvas.drawCircle(stars.nextFloat()*w,stars.nextFloat()*h*.36f,Math.max(1,h*.0012f),paint);}
             paint.setShader(new LinearGradient(0,h*.4f,0,h,Color.TRANSPARENT,Color.argb(230,5,13,20),Shader.TileMode.CLAMP));canvas.drawRect(0,0,w,h,paint);paint.setShader(null);

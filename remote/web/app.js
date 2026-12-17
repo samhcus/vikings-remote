@@ -80,11 +80,12 @@ function state(){
   $('status-text').textContent=reachable?(paired?'Paired · TV reachable':'Ready to pair'):'TV isn’t reachable';
   $('status').classList.toggle('ready',reachable&&paired);
   $('pairing').hidden=paired;
-  controlButtons().forEach(b=>b.disabled=!reachable||!paired||b.classList.contains('operation-pending'));
+  controlButtons().forEach(b=>b.disabled=!reachable||!paired||busy||b.classList.contains('operation-pending'));
   $('show-code').disabled=!reachable||cooldown>0||busy;
   $('pair-form').querySelector('button').disabled=!reachable||cooldown>0||busy;
   $('reconnect').hidden=reachable;
-  $('touchpad').setAttribute('aria-disabled',String(!reachable||!paired));
+  $('touchpad').setAttribute('aria-disabled',String(!reachable||!paired||busy));
+  $('controls').setAttribute('aria-busy',String(busy));
   if(!reachable){held=false;stopHold();cancelGesture();}
   renderFeatures();
 }
@@ -131,6 +132,7 @@ async function command(route,data,button,successMessage=''){
   if(!canAct())return false;
   busy=true;mutationVersion++;
   if(button){button.classList.add('operation-pending');button.disabled=true;}
+  state();
   try{
     const result=await api(route,data);
     if(Object.prototype.hasOwnProperty.call(result,'features'))applyFeatures(result.features);
@@ -239,7 +241,7 @@ $('connection-toggle').addEventListener('click',()=>{const open=$('connection-pa
 $('keyboard-toggle').addEventListener('click',()=>{const open=$('typing').hidden;$('typing').hidden=!open;$('keyboard-toggle').setAttribute('aria-expanded',String(open));if(open)$('text').focus();});
 $('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
 $('forget').addEventListener('click',async()=>{
-  if(busy)return;busy=true;mutationVersion++;
+  if(busy)return;busy=true;mutationVersion++;state();
   try{await api('forget');paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
   catch(e){message(e.message);}finally{busy=false;state();}
 });
