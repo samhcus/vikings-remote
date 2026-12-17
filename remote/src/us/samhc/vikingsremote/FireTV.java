@@ -67,8 +67,17 @@ public final class FireTV implements LocalServer.Gateway {
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(700);c.setReadTimeout(700);c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(0);c.getOutputStream().close();c.getResponseCode();c.disconnect();
         }catch(IOException ignored){}
     }
+    private void ensureService()throws Exception{
+        if(listening(8080))return;
+        wakeService();
+        for(int i=0;i<45;i++){
+            if(listening(8080)){Thread.sleep(100);return;}
+            Thread.sleep(100);
+        }
+        throw new IOException("Native service did not start");
+    }
     public void startPairing()throws Exception{
-        if(!listening(8080)){wakeService();Thread.sleep(1000);}
+        ensureService();
         request("POST","/v1/FireTV/pin/display",new JSONObject().put("friendlyName","Raven Remote"),false);
     }
     public boolean verifyPin(String body)throws Exception{
@@ -93,7 +102,7 @@ public final class FireTV implements LocalServer.Gateway {
         }else if(route.equals("/api/text")){
             String text=input.optString("text","");if(text.length()>500)throw new LocalServer.Problem(400,"Send up to 500 characters");path="/v1/FireTV/keyboard";payload=new JSONObject().put("text",text);
         }else throw new LocalServer.Problem(404,"Unknown action");
-        if(!listening(8080)){wakeService();Thread.sleep(1000);}
+        ensureService();
         request("POST",path,payload,true);return "{\"ok\":true}";
     }
 }
