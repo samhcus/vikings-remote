@@ -4,10 +4,15 @@ let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=f
 let pairingOpen=false, features=null, serverOffset=0, selectedTab='remote', mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
 let mode='buttons', requestTail=Promise.resolve();
+let rapidQueue=[], rapidRunning=false, rapidBusy=false;
+const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
+function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
+function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
 try{if(localStorage.getItem('vikings-navigation')==='touchpad')mode='touchpad';}catch{}
 const controlButtons=()=>document.querySelectorAll('#controls button,#controls input,#evening button,#evening input');
 function message(text=''){$('message').textContent=text;}
 function canAct(){return paired&&reachable&&!busy;}
+function canNavigate(){return paired&&reachable&&(!busy||rapidBusy);}
 function countdown(){
   if(!features||!features.sleepAt)return '';
   const seconds=Math.max(0,Math.ceil((features.sleepAt-(Date.now()+serverOffset))/1000));
@@ -62,7 +67,7 @@ function renderFeatures(){
   if(!supported&&selectedTab==='evening')selectedTab='remote';
   renderPanels();
   if(!supported){renderTimer();return;}
-  $('ambient-toggle').textContent=features.ambient?'Return to TV':'Show ambience ↗';
+  $('ambient-toggle').textContent=features.ambient?'Return to TV':'Show artwork';
   $('ambient-toggle').setAttribute('aria-pressed',String(features.ambient));
   $('night-toggle').setAttribute('aria-pressed',String(features.night));
   $('night-toggle').textContent=features.night?'Restore previous volume':'Enable quiet mode';
@@ -80,13 +85,17 @@ function state(){
   $('status-text').textContent=reachable?(paired?'Paired · TV reachable':'Ready to pair'):'TV isn’t reachable';
   $('status').classList.toggle('ready',reachable&&paired);
   $('pairing').hidden=paired;
-  controlButtons().forEach(b=>b.disabled=!reachable||!paired||busy||b.classList.contains('operation-pending'));
+  controlButtons().forEach(b=>{
+    const allowedRapid=isRapidButton(b)&&(rapidBusy||(!busy&&rapidRunning));
+    b.disabled=!reachable||!paired||((busy||rapidRunning)&&!allowedRapid)||(b.classList.contains('operation-pending')&&!allowedRapid);
+  });
   $('show-code').disabled=!reachable||cooldown>0||busy;
   $('pair-form').querySelector('button').disabled=!reachable||cooldown>0||busy;
   $('reconnect').hidden=reachable;
-  $('touchpad').setAttribute('aria-disabled',String(!reachable||!paired||busy));
+  $('touchpad').setAttribute('aria-disabled',String(!canNavigate()));
   $('controls').setAttribute('aria-busy',String(busy));
-  if(!reachable){held=false;stopHold();cancelGesture();}
+  $('evening').setAttribute('aria-busy',String(busy));
+  if(!reachable){held=false;stopHold();cancelGesture();clearRapid();}
   renderFeatures();
 }
 function stopHold(){clearTimeout(holdTimer);holdTimer=null;}
@@ -130,8 +139,8 @@ async function check(silent=false){
 }
 async function command(route,data,button,successMessage=''){
   if(!canAct())return false;
-  busy=true;mutationVersion++;
-  if(button){button.classList.add('operation-pending');button.disabled=true;}
+  busy=true;rapidBusy=isRapid(route,data);mutationVersion++;
+  if(button){button.classList.add('operation-pending');if(!rapidBusy)button.disabled=true;}
   state();
   try{
     const result=await api(route,data);
@@ -139,26 +148,52 @@ async function command(route,data,button,successMessage=''){
     message(successMessage);
     if(button){button.classList.add('pressed');setTimeout(()=>button.classList.remove('pressed'),130);}
     return true;
-  }catch(e){held=false;stopHold();cancelGesture();message(e.message);return false;}
+  }catch(e){held=false;stopHold();cancelGesture();clearRapid();message(e.message);return false;}
   finally{
-    busy=false;if(button)button.classList.remove('operation-pending');state();
+    busy=false;rapidBusy=false;if(button)button.classList.remove('operation-pending');state();
     if((route==='key'&&['volume_up','volume_down','mute'].includes(data.key))||['ambient','app','wake'].includes(route)){
       clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>check(true),route==='wake'?900:250);
     }
   }
 }
+function clearRapid(){
+  const pending=rapidQueue;rapidQueue=[];pending.forEach(item=>item.resolve(false));
+}
+function queueRapid(route,data,button){
+  if(!paired||!reachable||(busy&&!rapidBusy)||document.hidden)return Promise.resolve(false);
+  if(rapidQueue.length>=8){message('TV is catching up. Wait a moment.');return Promise.resolve(false);}
+  return new Promise(resolve=>{rapidQueue.push({route,data,button,resolve});drainRapid();});
+}
+async function drainRapid(){
+  if(rapidRunning)return;
+  rapidRunning=true;
+  try{
+    while(rapidQueue.length){
+      const next=rapidQueue.shift();
+      if(!paired||!reachable||document.hidden){next.resolve(false);clearRapid();break;}
+      const ok=await command(next.route,next.data,next.button);next.resolve(ok);
+      if(!ok){clearRapid();break;}
+    }
+  }finally{rapidRunning=false;state();}
+}
 async function press(button){
   if(button.disabled)return;
-  if(button.dataset.key)await command('key',{key:button.dataset.key},button);
-  else if(button.dataset.app)await command('app',{app:button.dataset.app},button);
-  else await command('media',{action:button.dataset.media,...(button.dataset.direction?{direction:button.dataset.direction}:{})},button);
+  const route=button.dataset.key?'key':button.dataset.app?'app':'media';
+  const data=button.dataset.key?{key:button.dataset.key}:button.dataset.app?{app:button.dataset.app}:{action:button.dataset.media,...(button.dataset.direction?{direction:button.dataset.direction}:{})};
+  if(isRapid(route,data))await queueRapid(route,data,button);
+  else await command(route,data,button);
 }
+// A double-click default must not magnify controls. Clicks still dispatch separately.
+// No touchend cancellation: that would suppress Safari's intentional synthetic clicks.
+document.addEventListener('dblclick',event=>{
+  if(event.target.closest&&event.target.closest('button,#touchpad'))event.preventDefault();
+},{passive:false});
 document.querySelectorAll('[data-key],[data-app],[data-media]').forEach(button=>{
   let pointerAction=false;
   button.addEventListener('pointerdown',e=>{
     if(!button.hasAttribute('data-repeat')||button.disabled)return;
     e.preventDefault();pointerAction=true;held=true;button.setPointerCapture(e.pointerId);press(button);
-    const repeat=()=>{if(!held)return;press(button);holdTimer=setTimeout(repeat,160);};holdTimer=setTimeout(repeat,380);
+    const repeat=()=>{if(!held)return;if(!busy&&!rapidRunning)press(button);holdTimer=setTimeout(repeat,160);};holdTimer=setTimeout(repeat,380);
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,()=>{held=false;stopHold();});
   button.addEventListener('click',e=>{if(pointerAction&&e.detail!==0){pointerAction=false;return;}pointerAction=false;press(button);});
@@ -175,21 +210,21 @@ $('mode-buttons').addEventListener('click',()=>navigationMode('buttons'));
 $('mode-touchpad').addEventListener('click',()=>navigationMode('touchpad'));
 const pad=$('touchpad');
 pad.addEventListener('pointerdown',e=>{
-  if(!canAct()||e.isPrimary===false)return;
+  if(!canNavigate()||e.isPrimary===false)return;
   e.preventDefault();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:Date.now()};pad.setPointerCapture(e.pointerId);pad.classList.add('active');
 });
 pad.addEventListener('pointerup',e=>{
   if(!gesture||gesture.id!==e.pointerId)return;
-  const start=gesture;cancelGesture();if(!canAct())return;
+  const start=gesture;cancelGesture();if(!canNavigate())return;
   const dx=e.clientX-start.x,dy=e.clientY-start.y,travel=Math.max(Math.abs(dx),Math.abs(dy));
   let key;if(travel>=28)key=Math.abs(dx)>=Math.abs(dy)?(dx>0?'dpad_right':'dpad_left'):(dy>0?'dpad_down':'dpad_up');
   else if(travel<10&&Date.now()-start.time<550)key='select';
-  if(key)command('key',{key});
+  if(key)queueRapid('key',{key});
 });
 for(const event of ['pointercancel','lostpointercapture'])pad.addEventListener(event,cancelGesture);
 pad.addEventListener('keydown',e=>{
   const key={ArrowUp:'dpad_up',ArrowDown:'dpad_down',ArrowLeft:'dpad_left',ArrowRight:'dpad_right',Enter:'select',' ':'select'}[e.key];
-  if(key){e.preventDefault();if(!e.repeat)command('key',{key});}
+  if(key){e.preventDefault();if(!e.repeat)queueRapid('key',{key});}
 });
 for(const tab of ['remote','evening']){
   $('tab-'+tab).addEventListener('click',()=>switchTab(tab,true));
@@ -223,8 +258,8 @@ $('youtube-form').addEventListener('submit',async e=>{
 });
 $('youtube-url').addEventListener('input',()=>{$('youtube-error').textContent='';$('youtube-url').removeAttribute('aria-invalid');});
 $('wake-tv').addEventListener('click',()=>command('wake',{},$('wake-tv'),'Wake request sent to the TV.'));
-document.addEventListener('visibilitychange',()=>{held=false;stopHold();cancelGesture();if(!document.hidden)check(true);});
-window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();});
+document.addEventListener('visibilitychange',()=>{held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
+window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
 $('show-code').addEventListener('click',async()=>{
   if(cooldown||busy)return;busy=true;mutationVersion++;state();
   try{await api('pair/start');pairingOpen=true;$('pair-form').hidden=false;message('Enter the four digits shown on the TV.');$('pin').focus();}
