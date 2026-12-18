@@ -322,7 +322,7 @@ $('text').addEventListener('input',()=>$('text').setCustomValidity(''));
 $('typing').addEventListener('submit',async event=>{
   event.preventDefault();const input=$('text'),youtube=typingTarget()==='youtube';
   if(youtube&&!input.value.trim()){input.setCustomValidity('Enter a search query.');input.reportValidity();return;}
-  if(youtube)await queueRapid('youtube/search',{query:input.value.trim()},$('typing-send'),'YouTube search opened.');
+  if(youtube)await queueRapid('youtube/search',{query:input.value.trim()},$('typing-send'),'YouTube search requested.');
   else await queueRapid('text',{text:input.value},$('typing-send'),'Keyboard request sent.');
 });
 $('forget').addEventListener('click',async()=>{
