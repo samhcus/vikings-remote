@@ -500,3 +500,30 @@ Installed0.5.5; all TV-served assets matched, version and ADB1 verified. Native
 backend unchanged. WebKit test engine is not installed; it was checked but no
 new browser/dependencies installed. Physical iPhone scroll/feedback confirmation
 was requested and remains separate from Chromium evidence.
+
+
+## 0.5.6 SmartTube search candidate, not installed
+
+Owner reported generic text injection acknowledged a request but did not search
+in the F-Droid SmartTube app. The keyboard form now explicitly targets YouTube
+search or TV keyboard; default YouTube when available, remember explicit choice,
+and strict capability fallback. Search uses fixed SmartTube package and encoded
+https://www.youtube.com/results?search_query=..., matching upstream's
+[IntentExtractor](https://github.com/yuliskov/SmartTube/blob/master/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/utils/IntentExtractor.java).
+No app-usage/accessibility/IME permissions or generic intent/URL endpoints added.
+Acknowledgements say request sent, not that a third-party app consumed text.
+
+Production-signed CI50224361169/source7dd4eb647bfe9ad6bc330b34e4a90cb060dec0b9
+passed. APK SHA256 `df43d97f471a007425d0cd1ed4c1b6f16e5f85d26a1d30d2767403366e77333d`.
+Unit checks cover fixed host/path, UTF-8/reserved-character encoding, whitespace,
+controls and bounds; anonymous route access is rejected. Implementation and
+independent mocked browser checks passed target/default/persistence/fallback,
+blank validation, queued search, retained TV text and layout regression.
+
+Not installed: remote HTTP returned200, but ADB reported offline and reset a
+standard connection handshake before authentication, independent of the ADB
+client. The owner was asked for a TV restart without changing debugging. The
+last verified setting was1; no disable action occurred. Installation, actual
+search-results proof and final0.5.6 full restart/quiet-standby/wake remain pending.
+The currently installed version remains0.5.5, which has not received a new full
+reboot/endurance qualification in this latest request.
