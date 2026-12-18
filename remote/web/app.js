@@ -1,20 +1,31 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=false, cooldown=0;
-let pairingOpen=false, features=null, serverOffset=0, selectedTab='remote', mutationVersion=0;
+let pairingOpen=false, features=null, serverOffset=0, mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
-let mode='touchpad', requestTail=Promise.resolve();
-let rapidQueue=[], rapidRunning=false, rapidBusy=false;
+let mode='touchpad', requestTail=Promise.resolve(), keyboardPreference=null;
+try{const saved=localStorage.getItem('raven-keyboard-target');if(saved==='youtube'||saved==='tv')keyboardPreference=saved;}catch{}
+let rapidQueue=[], rapidRunning=false, rapidBusy=false, viewportFrame=0;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
+let settingsOpen=false, editing=false;
+let channelList=[], channelsLoading=false, channelTuning=false, channelFailure='', nowPlaying=null;
+const defaultGroupOrder=['navigation','playback','volume'];
+let groupOrder=[...defaultGroupOrder];
+const validOrder=saved=>saved&&Array.isArray(saved.order)&&saved.order.length===3&&new Set(saved.order).size===3&&saved.order.every(id=>defaultGroupOrder.includes(id));
+try{
+  const saved=JSON.parse(localStorage.getItem('raven-layout-v3'));
+  if(saved?.version===3&&validOrder(saved))groupOrder=saved.order;
+  else localStorage.setItem('raven-layout-v3',JSON.stringify({version:3,order:groupOrder}));
+}catch{}
 const rapidKeys=new Set(['dpad_up','dpad_down','dpad_left','dpad_right','select','back','menu']);
-function isRapid(route,data){return (route==='key'&&rapidKeys.has(data.key))||route==='media';}
-function isRapidButton(button){return rapidKeys.has(button.dataset.key)||!!button.dataset.media;}
+function isRapid(route,data){return route==='key'||route==='media';}
+function isRapidButton(button){return !!button.dataset.key||!!button.dataset.media;}
 try{const savedMode=localStorage.getItem('vikings-navigation');if(savedMode==='buttons'||savedMode==='touchpad')mode=savedMode;}catch{}
-const controlButtons=()=>document.querySelectorAll('#controls button,#controls input,#evening button,#evening input');
+const controlButtons=()=>document.querySelectorAll('#controls .group-content button,#controls .group-content input,#evening button,#evening input');
 function message(text=''){$('message').textContent=text;}
-function canAct(){return paired&&reachable&&!busy;}
-function canNavigate(){return paired&&reachable&&(!busy||rapidBusy);}
+function canAct(){return paired&&reachable&&!busy&&!editing;}
+function canNavigate(){return paired&&reachable&&!editing;}
 function countdown(){
   if(!features||!features.sleepAt)return '';
   const seconds=Math.max(0,Math.ceil((features.sleepAt-(Date.now()+serverOffset))/1000));
@@ -31,7 +42,7 @@ function renderTimer(){
   if(active){const value=countdown();parts.push(/^\d/.test(value)?'Sleep in '+value:value);}
   if(parts.length&&!reachable)parts.push('Last checked');
   $('active-summary').textContent=parts.join(' · ');
-  $('active-summary').hidden=!paired||!parts.length;
+  $('active-summary').hidden=!paired||!parts.length||settingsOpen;
   $('active-summary').classList.toggle('stale',!reachable);
   if(active&&reachable&&features.sleepAt<=Date.now()+serverOffset&&expiredTimerChecked!==features.sleepAt&&!busy&&!checking){
     expiredTimerChecked=features.sleepAt;check(true);
@@ -48,32 +59,39 @@ function applyFeatures(raw){
     nightRestoreVolume:number(raw.nightRestoreVolume,0,100),
     volume:number(raw.volume,0,100),muted:raw.muted===true,
     sleepAt:sleepAt===null?0:sleepAt,ambient:raw.ambient===true,
-    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,
+    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,channels:raw.channels===true,youtube:raw.youtube===true,
     background:raw.background&&raw.background.supported===true?{supported:true,canChange:raw.background.canChange===true,mode:raw.background.mode==='photo'?'photo':'motion',revision:typeof raw.background.revision==='string'?raw.background.revision:'',motionAvailable:raw.background.motionAvailable===true,reason:typeof raw.background.reason==='string'?raw.background.reason:''}:null,
   };
 }
 function renderPanels(){
-  $('controls').hidden=!paired||selectedTab!=='remote';
-  $('evening').hidden=!paired||selectedTab!=='evening';
-  for(const name of ['remote','evening']){
-    const selected=selectedTab===name;$('tab-'+name).setAttribute('aria-selected',String(selected));$('tab-'+name).tabIndex=selected?0:-1;
-  }
+  $('controls').hidden=!paired||settingsOpen;
+  $('evening').hidden=!paired||!features;
+  $('settings').hidden=!settingsOpen;
+  $('settings-open').setAttribute('aria-expanded',String(settingsOpen));
+  $('settings-open').setAttribute('aria-label',settingsOpen?'Close settings':'Settings');
+  $('settings-open').title=settingsOpen?'Back to remote':'Settings';
 }
 function switchTab(tab,focus=false){
-  selectedTab=tab==='evening'&&features?'evening':'remote';renderPanels();
-  held=false;stopHold();cancelGesture();
-  if(focus)$(selectedTab==='remote'?'remote-title':'evening-title').focus({preventScroll:true});
+  endEdit();clearRapid();held=false;stopHold();cancelGesture();
+  $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
+  settingsOpen=tab==='settings';state();
+  window.scrollTo(0,0);
+  if(focus)$(settingsOpen?'settings-title':'remote-title').focus({preventScroll:true});
 }
 function renderFeatures(){
   const supported=!!features;
-  $('view-tabs').hidden=!paired||!supported;
+  $('edit-layout').disabled=!paired||!reachable;
   $('power-tv').hidden=!paired||!features?.power;
-  $('power-tv').disabled=!canAct()||rapidRunning||powerPending!==null;
+  $('power-tv').disabled=!paired||!reachable||editing||powerPending!==null;
   $('power-tv').setAttribute('aria-label',powerPending===null?(features?.awake?'Sleep TV':'Wake TV'):(powerPending?'Waking TV':'Sleeping TV'));
   $('power-tv').setAttribute('aria-busy',String(powerPending!==null));
-  if(!supported&&selectedTab==='evening')selectedTab='remote';
+
   renderPanels();
-  renderBackground();
+  renderBackground();renderChannels();renderTypingTarget();
+  $('remote-volume').textContent=!supported||features.volume===null?'Volume':(features.muted?'Muted':Math.round(features.volume)+'%');
+  $('remote-volume').classList.toggle('stale-reading',!reachable);
+  const mute=document.querySelector('[data-key="mute"]'),muted=features?.muted===true;
+  mute.setAttribute('aria-pressed',String(muted));mute.setAttribute('aria-label',muted?'Unmute':'Mute');mute.title=muted?'Unmute':'Mute';mute.querySelector('use').setAttribute('href',muted?'#mute':'#volume');
   if(!supported){renderTimer();return;}
   $('ambient-toggle').textContent=features.ambient?'Close':'Show';
   $('ambient-toggle').setAttribute('aria-pressed',String(features.ambient));
@@ -93,23 +111,27 @@ function state(){
   $('status-text').textContent=reachable?(paired?(features?.awake===false?'Standby':'Connected'):'Pair TV'):'TV offline';
   if(powerPending!==null)$('status-text').textContent=powerPending?'Waking…':'Sleeping…';
   $('status').classList.toggle('ready',reachable&&paired);
-  $('pairing').hidden=paired;
+  $('pairing').hidden=paired||settingsOpen;
   controlButtons().forEach(b=>{
     const allowedRapid=isRapidButton(b)&&(rapidBusy||(!busy&&rapidRunning));
-    b.disabled=!reachable||!paired||((busy||rapidRunning)&&!allowedRapid)||(b.classList.contains('operation-pending')&&!allowedRapid);
+    b.disabled=editing||!reachable||!paired||(!b.closest('#controls')&&(((busy||rapidRunning)&&!allowedRapid)||(b.classList.contains('operation-pending')&&!allowedRapid)));
   });
   $('show-code').disabled=!reachable||cooldown>0||busy;
   $('pair-form').querySelector('button').disabled=!reachable||cooldown>0||busy;
   $('reconnect').hidden=reachable;
   $('touchpad').setAttribute('aria-disabled',String(!canNavigate()));
+  $('touchpad').tabIndex=paired&&reachable&&!editing?0:-1;
   $('controls').setAttribute('aria-busy',String(busy));
   $('evening').setAttribute('aria-busy',String(busy));
-  if(!reachable){held=false;stopHold();cancelGesture();clearRapid();}
+  if(!reachable||!paired){endEdit();held=false;stopHold();cancelGesture();clearRapid();clearFeedback();}
+  $('offline-actions').hidden=reachable||settingsOpen;
   renderFeatures();
   $('apps-toggle').disabled=!paired;
-  renderAppsState();
+  renderAppsState();scheduleViewport();
+  if(!busy&&!rapidRunning&&rapidQueue.length)Promise.resolve().then(drainRapid);
 }
 function stopHold(){clearTimeout(holdTimer);holdTimer=null;}
+function clearFeedback(){document.querySelectorAll('button.pressed').forEach(button=>button.classList.remove('pressed'));}
 function cancelGesture(){gesture=null;$('touchpad').classList.remove('active');}
 function api(route,data={}){
   const next=requestTail.then(()=>performRequest(route,data));
@@ -117,19 +139,21 @@ function api(route,data={}){
   return next;
 }
 async function performRequest(route,data){
+  // The dispatch guard also covers requests queued before editing began.
+  if(editing&&route!=='status')throw new Error('Finish arranging controls before using the TV.');
   const photo=route==='background/photo';
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),photo?30000:10000);
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),photo?30000:route==='channels'?20000:10000);
   try{
     const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:photo?data:JSON.stringify(data),credentials:'same-origin',redirect:'error',signal:controller.signal});
     let result;try{result=await response.json();}catch{throw new Error('The TV returned an unreadable response. Try again.');}
     if(!response.ok){
-      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
+      if(response.status===401){paired=false;pairingOpen=false;$('pair-form').hidden=true;features=null;nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();state();}
       if(response.status===429)startCooldown(Number(response.headers.get('Retry-After'))||300);
-      if(response.status===503){reachable=false;state();}
-      throw new Error(result.error||'The TV could not complete that action.');
+      if(response.status===503&&!['channels','channel'].includes(route)){reachable=false;state();}
+      const error=new Error(result.error||'The TV could not complete that action.');error.status=response.status;throw error;
     }
     return result;
-  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){reachable=false;state();throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
+  }catch(e){if(e.name==='AbortError'||e instanceof TypeError){if(!['channels','channel'].includes(route)){reachable=false;state();}throw new Error(photo?'Upload status unknown. Reconnect to check the TV before trying again.':'TV isn’t reachable. Check that your iPhone and TV are on the same Wi-Fi.');}throw e;}
   finally{clearTimeout(timer);}
 }
 function startCooldown(seconds){
@@ -152,7 +176,7 @@ async function check(silent=false){
 async function command(route,data,button,successMessage=''){
   if(!canAct())return false;
   busy=true;rapidBusy=isRapid(route,data);mutationVersion++;
-  if(button){button.classList.add('operation-pending');if(!rapidBusy)button.disabled=true;}
+  if(button){button.classList.add('operation-pending');if(!rapidBusy&&!button.closest('#controls'))button.disabled=true;}
   state();
   try{
     const result=await api(route,data);
@@ -160,9 +184,8 @@ async function command(route,data,button,successMessage=''){
     if(route.startsWith('background/')&&result.features?.background?.supported!==true)throw new Error('Background not confirmed. Reconnect to check the TV.');
     if(Object.prototype.hasOwnProperty.call(result,'features'))applyFeatures(result.features);
     message(successMessage);
-    if(button){button.classList.add('pressed');setTimeout(()=>button.classList.remove('pressed'),130);}
     return true;
-  }catch(e){held=false;stopHold();cancelGesture();clearRapid();message(e.message);return false;}
+  }catch(e){held=false;stopHold();cancelGesture();clearRapid();clearFeedback();message(e.message);return false;}
   finally{
     busy=false;rapidBusy=false;if(button)button.classList.remove('operation-pending');state();
     if((route==='key'&&['volume_up','volume_down','mute','sleep'].includes(data.key))||['ambient','app','wake'].includes(route)){
@@ -173,25 +196,25 @@ async function command(route,data,button,successMessage=''){
 function clearRapid(){
   const pending=rapidQueue;rapidQueue=[];pending.forEach(item=>item.resolve(false));
 }
-function queueRapid(route,data,button){
-  if(!paired||!reachable||(busy&&!rapidBusy)||document.hidden)return Promise.resolve(false);
+function queueRapid(route,data,button,successMessage=''){
+  if(editing||!paired||!reachable||document.hidden)return Promise.resolve(false);
   if(rapidQueue.length>=8){message('TV is catching up. Wait a moment.');return Promise.resolve(false);}
-  return new Promise(resolve=>{rapidQueue.push({route,data,button,resolve});drainRapid();});
+  return new Promise(resolve=>{rapidQueue.push({route,data,button,successMessage,resolve});drainRapid();});
 }
 async function drainRapid(){
-  if(rapidRunning)return;
+  if(rapidRunning||busy)return;
   rapidRunning=true;
   try{
-    while(rapidQueue.length){
+    while(rapidQueue.length&&!busy){
       const next=rapidQueue.shift();
-      if(!paired||!reachable||document.hidden){next.resolve(false);clearRapid();break;}
-      const ok=await command(next.route,next.data,next.button);next.resolve(ok);
+      if(editing||!paired||!reachable||document.hidden){next.resolve(false);clearRapid();break;}
+      const ok=await command(next.route,next.data,next.button,next.successMessage);next.resolve(ok);
       if(!ok){clearRapid();break;}
     }
   }finally{rapidRunning=false;state();}
 }
 async function press(button){
-  if(button.disabled)return;
+  if(editing||button.disabled)return;
   const route=button.dataset.key?'key':button.dataset.app?'app':'media';
   const data=button.dataset.key?{key:button.dataset.key}:button.dataset.app?{app:button.dataset.app}:{action:button.dataset.media,...(button.dataset.direction?{direction:button.dataset.direction}:{})};
   if(isRapid(route,data))await queueRapid(route,data,button);
@@ -203,6 +226,10 @@ document.addEventListener('dblclick',event=>{
   if(event.target.closest&&event.target.closest('button,#touchpad'))event.preventDefault();
 },{passive:false});
 document.querySelectorAll('[data-key],[data-app],[data-media]').forEach(button=>{
+  button.addEventListener('pointerdown',()=>{if(!button.disabled)button.classList.add('pressed');});
+  for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])button.addEventListener(event,()=>button.classList.remove('pressed'));
+  button.addEventListener('keydown',event=>{if(!button.disabled&&['Enter',' '].includes(event.key))button.classList.add('pressed');});
+  button.addEventListener('keyup',()=>button.classList.remove('pressed'));
   let pointerAction=false;
   button.addEventListener('pointerdown',e=>{
     if(!button.hasAttribute('data-repeat')||button.disabled)return;
@@ -240,10 +267,6 @@ pad.addEventListener('keydown',e=>{
   const key={ArrowUp:'dpad_up',ArrowDown:'dpad_down',ArrowLeft:'dpad_left',ArrowRight:'dpad_right',Enter:'select',' ':'select'}[e.key];
   if(key){e.preventDefault();if(!e.repeat)queueRapid('key',{key});}
 });
-for(const tab of ['remote','evening']){
-  $('tab-'+tab).addEventListener('click',()=>switchTab(tab,true));
-  $('tab-'+tab).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const target=e.key==='Home'?'remote':e.key==='End'?'evening':tab==='remote'?'evening':'remote';switchTab(target);$('tab-'+target).focus();}});
-}
 $('ambient-toggle').addEventListener('click',()=>command('ambient',{enabled:!features.ambient,motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches},$('ambient-toggle')));
 $('night-toggle').addEventListener('click',()=>command('night',{enabled:!features.night},$('night-toggle')));
 document.querySelectorAll('[data-minutes]').forEach(button=>button.addEventListener('click',async()=>{
@@ -254,13 +277,13 @@ $('timer-cancel').addEventListener('click',async()=>{
   if(await command('timer',{minutes:0},$('timer-cancel'),'Sleep timer cancelled.'))document.querySelectorAll('[data-minutes]').forEach(b=>b.setAttribute('aria-pressed','false'));
 });
 $('power-tv').addEventListener('click',async()=>{
-  if(!features?.power||!canAct()||rapidRunning||powerPending!==null)return;
+  if(!features?.power||!paired||!reachable||editing||powerPending!==null)return;
   const desired=!features.awake;powerPending=desired;state();
-  await command('power',{awake:desired},$('power-tv'));
+  await queueRapid('power',{awake:desired},$('power-tv'));
   powerPending=null;state();check(true);
 });
-document.addEventListener('visibilitychange',()=>{held=false;stopHold();cancelGesture();clearRapid();if(!document.hidden)check(true);});
-window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();});
+document.addEventListener('visibilitychange',()=>{endEdit();state();held=false;stopHold();cancelGesture();clearRapid();clearFeedback();if(!document.hidden)check(true);});
+window.addEventListener('blur',()=>{held=false;stopHold();cancelGesture();clearRapid();clearFeedback();});
 $('show-code').addEventListener('click',async()=>{
   if(cooldown||busy)return;busy=true;mutationVersion++;state();
   try{await api('pair/start');pairingOpen=true;$('pair-form').hidden=false;message('Enter the four digits shown on the TV.');$('pin').focus();}
@@ -274,11 +297,37 @@ $('pair-form').addEventListener('submit',async e=>{
 });
 $('reconnect').addEventListener('click',()=>check());
 $('connection-toggle').addEventListener('click',()=>{const open=$('connection-panel').hidden;$('connection-panel').hidden=!open;$('connection-toggle').setAttribute('aria-expanded',String(open));});
-$('keyboard-toggle').addEventListener('click',()=>{const open=$('typing').hidden;$('typing').hidden=!open;$('keyboard-toggle').setAttribute('aria-expanded',String(open));if(open)$('text').focus();});
-$('typing').addEventListener('submit',async e=>{e.preventDefault();await command('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
+$('keyboard-toggle').addEventListener('click',()=>{if(editing)return;const open=$('typing').hidden;$('typing').hidden=!open;$('keyboard-toggle').setAttribute('aria-expanded',String(open));if(open)$('text').focus();});
+function typingTarget(){
+  return features?.youtube===true&&keyboardPreference!=='tv'?'youtube':'tv';
+}
+function renderTypingTarget(){
+  const youtube=typingTarget()==='youtube',input=$('text');
+  $('text-target').querySelector('[value="youtube"]').disabled=features?.youtube!==true;
+  $('text-target').value=youtube?'youtube':'tv';
+  $('text-label').textContent=youtube?'Search YouTube':'Text';
+  $('typing-send').textContent=youtube?'Search':'Send';
+  input.placeholder=youtube?'Search YouTube…':'Type on TV…';
+  if(input.type!==(youtube?'search':'text'))input.type=youtube?'search':'text';
+  input.required=youtube;
+}
+$('text-target').addEventListener('change',()=>{
+  const selected=$('text-target').value;
+  if(selected==='youtube'||selected==='tv'){
+    keyboardPreference=selected;try{localStorage.setItem('raven-keyboard-target',selected);}catch{}
+  }
+  $('text').setCustomValidity('');renderTypingTarget();scheduleViewport();
+});
+$('text').addEventListener('input',()=>$('text').setCustomValidity(''));
+$('typing').addEventListener('submit',async event=>{
+  event.preventDefault();const input=$('text'),youtube=typingTarget()==='youtube';
+  if(youtube&&!input.value.trim()){input.setCustomValidity('Enter a search query.');input.reportValidity();return;}
+  if(youtube)await queueRapid('youtube/search',{query:input.value.trim()},$('typing-send'),'YouTube search requested.');
+  else await queueRapid('text',{text:input.value},$('typing-send'),'Keyboard request sent.');
+});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
-  try{await api('forget');clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
+  try{await api('forget');nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}
   catch(e){message(e.message);}finally{busy=false;state();}
 });
 function validApps(raw){
@@ -491,6 +540,154 @@ $('background-motion').addEventListener('click',async()=>{
 });
 window.addEventListener('pagehide',()=>{if(!photoUploading){clearPhoto();renderBackground();}});
 
-navigationMode(mode);check();
+let channelNotice='';
+function programme(raw){
+  if(!raw||typeof raw!=='object')return null;
+  const text=(value,max)=>typeof value==='string'?value.slice(0,max):'';
+  return {title:text(raw.title,200),plot:text(raw.plot,2400),start:text(raw.start,50),end:text(raw.end,50)};
+}
+function playing(raw){
+  if(!raw||!(raw.channelId===null||(Number.isInteger(raw.channelId)&&raw.channelId>0))||typeof raw.channelName!=='string')return null;
+  return {...programme(raw),channelId:raw.channelId,channelName:raw.channelName.slice(0,100),playing:raw.playing===true};
+}
+function programmeTime(item){
+  const start=new Date(item?.start),end=new Date(item?.end);
+  const time=date=>date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  if(!Number.isFinite(start.getTime()))return '';
+  return time(start)+(Number.isFinite(end.getTime())?' – '+time(end):'');
+}
+function renderChannels(){
+  $('channels-open').disabled=!features?.channels||!paired||!reachable||editing||channelsLoading||channelTuning;
+  $('channels-loading').hidden=!channelsLoading&&!channelTuning;
+  $('channels-loading').textContent=channelTuning?'Opening channel…':'Opening Kodi guide…';
+  $('channels-sheet').setAttribute('aria-busy',String(channelsLoading||channelTuning));
+  $('channels-error').textContent=channelFailure;
+  $('channels-notice').textContent=channelNotice;$('channels-notice').hidden=!channelNotice;
+  $('channels-retry').hidden=!channelFailure||channelsLoading||channelTuning;
+  $('channels-retry').disabled=!paired||!reachable||editing;
+  $('channel-picker').hidden=!channelList.length;
+  $('channel-select').disabled=channelsLoading||channelTuning||!paired||!reachable||editing;
+  const selected=channelList.find(channel=>channel.id===Number($('channel-select').value));
+  $('channel-watch').disabled=!selected||!canAct()||channelsLoading||channelTuning;
+  $('channel-info').hidden=!selected;
+  if(selected){
+    $('channel-programme').textContent=selected.now?.title||'Programme information unavailable';
+    $('channel-time').textContent=programmeTime(selected.now);
+    $('channel-plot').textContent=selected.now?.plot||'';
+    $('channel-next').textContent=selected.next?.title?'Next: '+selected.next.title+(programmeTime(selected.next)?' · '+programmeTime(selected.next):''):'';
+  }
+}
+function closeChannels(){if($('channels-sheet').open)$('channels-sheet').close();}
+async function loadChannels(){
+  if(!paired||!reachable||editing||channelsLoading||channelTuning)return;
+  channelsLoading=true;channelFailure='';channelNotice='';renderChannels();
+  try{
+    let result;
+    for(let attempt=0;attempt<2;attempt++){
+      try{result=await performRequest('channels',{});break;}
+      catch(error){
+        if(attempt||error.status!==503||!$('channels-sheet').open)throw error;
+        await new Promise(resolve=>setTimeout(resolve,750));
+        if(!$('channels-sheet').open)return;
+      }
+    }
+    const seen=new Set();
+    if(!Array.isArray(result.channels))throw new Error('Kodi returned an unreadable guide.');
+    channelList=result.channels.slice(0,128).filter(channel=>channel&&Number.isInteger(channel.id)&&channel.id>0&&typeof channel.name==='string'&&channel.name.trim()&&!seen.has(channel.id)&&seen.add(channel.id)).map(channel=>({id:channel.id,name:channel.name.slice(0,100),now:programme(channel.now),next:programme(channel.next)}));
+    if(!channelList.length)throw new Error('Kodi’s guide is still loading. Try again shortly.');
+    nowPlaying=playing(result.nowPlaying);
+    const previous=$('channel-select').value;$('channel-select').replaceChildren(new Option('Choose a channel',''));
+    for(const channel of channelList)$('channel-select').add(new Option(channel.name,String(channel.id)));
+    const selected=channelList.find(channel=>channel.id===nowPlaying?.channelId)||channelList.find(channel=>String(channel.id)===previous);
+    if(selected)$('channel-select').value=String(selected.id);
+  }catch(error){channelFailure=error.message;}
+  finally{channelsLoading=false;renderChannels();}
+}
+$('channels-open').addEventListener('click',()=>{
+  if(!paired||!reachable||editing)return;
+  $('channels-sheet').showModal();loadChannels();
+});
+$('channels-close').addEventListener('click',()=>closeChannels());
+$('channels-sheet').addEventListener('close',()=>{if(!$('controls').hidden)$('channels-open').focus({preventScroll:true});});
+$('channels-retry').addEventListener('click',loadChannels);
+$('channel-select').addEventListener('change',()=>{channelNotice='';renderChannels();});
+$('channel-watch').addEventListener('click',async()=>{
+  const selected=channelList.find(channel=>channel.id===Number($('channel-select').value));
+  if(!selected||!canAct()||channelTuning)return;
+  channelTuning=true;channelFailure='';channelNotice='';renderChannels();
+  try{
+    const result=await api('channel',{id:selected.id});
+    nowPlaying=playing(result.nowPlaying);
+    if(nowPlaying?.channelId===selected.id){closeChannels();switchTab('remote');}
+    else channelNotice='Channel requested. Playback is starting; check the TV.';
+  }catch(error){channelFailure=error.message;}
+  finally{channelTuning=false;renderChannels();}
+});
+function renderGroupOrder(){
+  for(const [index,id] of groupOrder.entries()){
+    const group=document.querySelector('[data-group="'+id+'"]');
+    $('remote-groups').append(group);
+    group.querySelector('[data-move="-1"]').disabled=index===0;
+    group.querySelector('[data-move="1"]').disabled=index===groupOrder.length-1;
+  }
+}
+function saveGroupOrder(){try{localStorage.setItem('raven-layout-v3',JSON.stringify({version:3,order:groupOrder}));}catch{$('layout-announcement').textContent='Layout changed for this visit. This browser could not save it.';}}
+function endEdit(){
+  editing=false;
+  $('controls').classList.remove('editing');$('layout-toolbar').hidden=true;
+  document.querySelectorAll('.group-moves').forEach(element=>element.hidden=true);
+  renderGroupOrder();
+}
+function beginEdit(){
+  if(!paired||!reachable)return;
+  held=false;stopHold();cancelGesture();clearRapid();
+  $('typing').hidden=true;$('keyboard-toggle').setAttribute('aria-expanded','false');
+  clearFeedback();settingsOpen=false;editing=true;
+  $('controls').classList.add('editing');$('layout-toolbar').hidden=false;
+  document.querySelectorAll('.group-moves').forEach(element=>element.hidden=false);
+  $('layout-announcement').textContent='Editing layout. Use Move up and Move down to arrange the three groups. TV controls are paused.';
+  renderGroupOrder();state();$('layout-done').focus({preventScroll:true});
+}
+$('settings-open').addEventListener('click',()=>{switchTab(settingsOpen?'remote':'settings',true);});
+$('settings-back').addEventListener('click',()=>{switchTab('remote');$('settings-open').focus({preventScroll:true});});
+$('edit-layout').addEventListener('click',beginEdit);
+$('layout-done').addEventListener('click',()=>{endEdit();state();$('settings-open').focus({preventScroll:true});});
+$('layout-reset').addEventListener('click',()=>{groupOrder=[...defaultGroupOrder];renderGroupOrder();saveGroupOrder();$('layout-announcement').textContent='Default layout restored: Navigation, Playback, Volume.';});
+for(const button of document.querySelectorAll('[data-move]'))button.addEventListener('click',()=>{
+  if(!editing)return;
+  const group=button.closest('[data-group]'),from=groupOrder.indexOf(group.dataset.group),to=from+Number(button.dataset.move);
+  if(to<0||to>=groupOrder.length)return;
+  [groupOrder[from],groupOrder[to]]=[groupOrder[to],groupOrder[from]];
+  renderGroupOrder();saveGroupOrder();
+  const label=group.querySelector('.group-label').textContent.trim();
+  $('layout-announcement').textContent=label+' moved to position '+(to+1)+' of 3.';
+  // Keep focus visible when the move reaches an edge and disables its button.
+  const target=button.disabled?group.querySelector('[data-move="'+(-Number(button.dataset.move))+'"]'):button;
+  target.focus({preventScroll:true});
+});
+function scheduleViewport(){
+  if(!viewportFrame)viewportFrame=requestAnimationFrame(updateViewport);
+}
+function updateViewport(){
+  viewportFrame=0;
+  const root=document.documentElement,main=document.querySelector('main');
+  const zoomed=(window.visualViewport?.scale||1)>1.01;
+  const height=Math.max(1,zoomed?window.innerHeight:(window.visualViewport?.height||window.innerHeight));
+  const value=height+'px';if(root.style.getPropertyValue('--viewport-height')!==value)root.style.setProperty('--viewport-height',value);
+  const focused=document.activeElement;
+  const typing=!!focused&&focused.matches('input,textarea,select,[contenteditable="true"]');
+  const remote=paired&&!settingsOpen&&!editing&&$('typing').hidden&&!typing&&!document.querySelector('dialog[open]');
+  if(root.classList.contains('remote-view')!==remote)root.classList.toggle('remote-view',remote);
+  const fit=!zoomed&&remote&&main.scrollHeight<=height+1&&main.scrollWidth<=root.clientWidth+1;
+  if(root.classList.contains('remote-fits')!==fit){root.classList.toggle('remote-fits',fit);if(fit)window.scrollTo(0,0);}
+}
+const sizeObserver=new ResizeObserver(scheduleViewport);
+sizeObserver.observe(document.querySelector('main'));sizeObserver.observe($('remote-groups'));sizeObserver.observe(document.querySelector('header'));
+new MutationObserver(scheduleViewport).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open']});
+window.addEventListener('resize',scheduleViewport);
+window.visualViewport?.addEventListener('resize',scheduleViewport);
+window.visualViewport?.addEventListener('scroll',scheduleViewport);
+document.addEventListener('focusin',scheduleViewport);document.addEventListener('focusout',scheduleViewport);
+renderGroupOrder();navigationMode(mode);check();scheduleViewport();
 setInterval(()=>{if(!document.hidden)renderTimer();},1000);
 setInterval(()=>{if(!document.hidden)check(true);},15000);

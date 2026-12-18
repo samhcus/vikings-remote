@@ -40,6 +40,18 @@ public final class CoreTest {
         socket.getOutputStream().write(body.getBytes(StandardCharsets.UTF_8));socket.getOutputStream().flush();
         return new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8)).readLine();
     }
+    static void listenerFailureRegression()throws Exception{
+        LocalServer server=new LocalServer(0,new TV(),new Sessions(new Store()),new HashMap<String,byte[]>());
+        final java.util.concurrent.atomic.AtomicReference<Throwable> failure=new java.util.concurrent.atomic.AtomicReference<>();
+        Thread thread=new Thread(()->{try{server.run();}catch(Throwable error){failure.set(error);}});
+        // Simulate loss of the listening socket without the normal service shutdown.
+        java.lang.reflect.Field field=LocalServer.class.getDeclaredField("server");field.setAccessible(true);
+        try{
+            ((ServerSocket)field.get(server)).close();thread.start();thread.join(2000);
+            require(!thread.isAlive(),"failed listener exits instead of spinning forever");
+            require(failure.get() instanceof UncheckedIOException,"listener failure reaches service recovery");
+        }finally{server.close();thread.join(2000);}
+    }
     static void resetAndCloseRegression()throws Exception{
         Store store=new Store();Sessions sessions=new Sessions(store);TV tv=new TV();tv.paired=true;
         String oldToken=sessions.issue(),host;
@@ -94,6 +106,7 @@ public final class CoreTest {
         }finally{server.close();thread.join(2000);}
     }
     public static void main(String[] args)throws Exception{
+        listenerFailureRegression();
         resetAndCloseRegression();
         photos();
         Store store=new Store();Sessions sessions=new Sessions(store);String session=sessions.issue();require(sessions.valid(session),"issued key valid");require(!store.data.containsKey(session),"only hashes saved");require(new Sessions(store).valid(session),"restart preserves pairing");sessions.forget(session);require(!sessions.valid(session),"revocation");
@@ -105,7 +118,7 @@ public final class CoreTest {
             require(get(port,"attacker.invalid","/style.css?v=clean2").startsWith("HTTP/1.1 403"),"versioned assets retain Host guard");
             require(get(port,host,"/api/key?v=clean2").startsWith("HTTP/1.1 404"),"query normalization never opens API GET");
             require(request(port,host,origin,"/api/key","{}",null).startsWith("HTTP/1.1 401"),"anonymous controls denied");
-            for(String feature:new String[]{"ambient","night","timer","youtube","wake","power","apps","apps/action"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
+            for(String feature:new String[]{"ambient","night","timer","youtube","youtube/search","wake","power","apps","apps/action","channels","channel","now-playing"})require(request(port,host,origin,"/api/"+feature,"{}",null).startsWith("HTTP/1.1 401"),"anonymous evening action denied");
             require(!request(port,host,origin,"/api/status","{}",null).contains("ambientSupported"),"evening metadata requires pairing");
             require(request(port,host,"http://attacker.invalid","/api/pair/start","{}",null).startsWith("HTTP/1.1 403"),"cross-site pairing denied");
             require(request(port,"attacker.invalid",origin,"/api/status","{}",null).startsWith("HTTP/1.1 403"),"DNS rebinding denied");

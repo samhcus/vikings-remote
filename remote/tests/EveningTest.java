@@ -27,6 +27,15 @@ public final class EveningTest {
         for(String url:new String[]{"http://127.0.0.1/","https://169.254.169.254/latest/meta-data/","javascript:alert(1)","intent://youtube.com/watch?v="+id,"https://youtube.com.attacker.invalid/watch?v="+id,"https://attacker@youtube.com/watch?v="+id,"https://youtube.com:8765/watch?v="+id,"https://youtube.com/watch?v="+id+"&v="+id,"https://youtube.com/watch?v=bad","https://youtube.com/watch?v="+id+"\r\nX-Test: yes"}){
             try{VideoLinks.youtube(url);throw new AssertionError("unsafe or ambiguous link accepted");}catch(IllegalArgumentException expected){}
         }
+        String query="music & cats / 日本語 #?=+";
+        String search=VideoLinks.youtubeSearch(query);java.net.URI searchUri=new java.net.URI(search);
+        require(searchUri.getScheme().equals("https")&&searchUri.getHost().equals("www.youtube.com")&&searchUri.getPath().equals("/results")&&searchUri.getFragment()==null,"search destination is fixed");
+        require(!searchUri.getRawQuery().substring("search_query=".length()).contains("&"),"query cannot add another parameter");
+        require(java.net.URLDecoder.decode(searchUri.getRawQuery().substring("search_query=".length()),"UTF-8").equals(query),"search preserves encoded query including Unicode");
+        require(VideoLinks.youtubeSearch("  NASA  ").endsWith("=NASA"),"search trims surrounding whitespace");
+        for(String bad:new String[]{null,"","   ","line\nline","bad\rvalue","nul\u0000value",new String(new char[501]).replace('\0','x')}){
+            try{VideoLinks.youtubeSearch(bad);throw new AssertionError("invalid search accepted");}catch(IllegalArgumentException expected){}
+        }
         System.out.println("Evening policies: bounded persisted timers, quiet-volume safety and canonical YouTube allowlist passed");
     }
 }
