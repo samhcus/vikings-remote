@@ -82,7 +82,7 @@ public final class TVFeatures implements LocalServer.Gateway {
                 return new JSONObject().put("ok",true).put("features",new JSONObject(features())).toString();
             }
         }
-        if(!route.equals("/api/ambient")&&!route.equals("/api/night")&&!route.equals("/api/timer")&&!route.equals("/api/youtube")&&!route.equals("/api/wake"))return tv.control(route,body);
+        if(!route.equals("/api/ambient")&&!route.equals("/api/night")&&!route.equals("/api/timer")&&!route.equals("/api/youtube")&&!route.equals("/api/youtube/search")&&!route.equals("/api/wake"))return tv.control(route,body);
         JSONObject input;try{input=new JSONObject(body);}catch(JSONException e){throw new LocalServer.Problem(400,"Invalid command");}
         if(route.equals("/api/night")){
             if(!input.has("enabled")||!(input.get("enabled") instanceof Boolean))throw new LocalServer.Problem(400,"Choose quiet mode on or off");
@@ -100,6 +100,12 @@ public final class TVFeatures implements LocalServer.Gateway {
                 // Return state only after the main-thread activity transition has a chance to occur.
                 for(int i=0;i<20&&!AmbientActivity.active;i++)Thread.sleep(50);
             }else{AmbientActivity.closeToHome(context);for(int i=0;i<20&&AmbientActivity.active;i++)Thread.sleep(50);}
+        }else if(route.equals("/api/youtube/search")){
+            if(!smartTube())throw new LocalServer.Problem(409,"SmartTube is not installed on this TV.");
+            if(!(input.opt("query") instanceof String))throw new LocalServer.Problem(400,"Enter a YouTube search.");
+            String link;try{link=VideoLinks.youtubeSearch((String)input.get("query"));}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}
+            Intent search=new Intent(Intent.ACTION_VIEW,Uri.parse(link)).setPackage("app.smarttube.fdroid").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try{context.startActivity(search);}catch(ActivityNotFoundException|SecurityException e){throw new LocalServer.Problem(409,"This SmartTube build cannot open searches.");}
         }else if(route.equals("/api/youtube")){
             if(!smartTube())throw new LocalServer.Problem(409,"SmartTube is not installed on this TV");
             String link;try{link=VideoLinks.youtube(input.optString("url",""));}catch(IllegalArgumentException e){throw new LocalServer.Problem(400,e.getMessage());}

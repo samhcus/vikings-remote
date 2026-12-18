@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id);
 let paired=false, reachable=false, busy=false, checking=false, holdTimer, held=false, cooldown=0;
 let pairingOpen=false, features=null, serverOffset=0, mutationVersion=0;
 let gesture=null, expiredTimerChecked=0, refreshTimer, timerSelection=null;
-let mode='touchpad', requestTail=Promise.resolve();
+let mode='touchpad', requestTail=Promise.resolve(), keyboardPreference=null;
+try{const saved=localStorage.getItem('raven-keyboard-target');if(saved==='youtube'||saved==='tv')keyboardPreference=saved;}catch{}
 let rapidQueue=[], rapidRunning=false, rapidBusy=false, viewportFrame=0;
 let photoBlob=null, photoURL=null, photoGeneration=0, photoPreparing=false, photoUploading=false;
 let powerPending=null, appsList=[], appsLoaded=false, appsLoading=false, appsFailure='', appActing=false;
@@ -58,7 +59,7 @@ function applyFeatures(raw){
     nightRestoreVolume:number(raw.nightRestoreVolume,0,100),
     volume:number(raw.volume,0,100),muted:raw.muted===true,
     sleepAt:sleepAt===null?0:sleepAt,ambient:raw.ambient===true,
-    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,channels:raw.channels===true,
+    awake:typeof raw.awake==='boolean'?raw.awake:null,power:raw.power===true&&typeof raw.awake==='boolean',apps:raw.apps===true,channels:raw.channels===true,youtube:raw.youtube===true,
     background:raw.background&&raw.background.supported===true?{supported:true,canChange:raw.background.canChange===true,mode:raw.background.mode==='photo'?'photo':'motion',revision:typeof raw.background.revision==='string'?raw.background.revision:'',motionAvailable:raw.background.motionAvailable===true,reason:typeof raw.background.reason==='string'?raw.background.reason:''}:null,
   };
 }
@@ -86,7 +87,7 @@ function renderFeatures(){
   $('power-tv').setAttribute('aria-busy',String(powerPending!==null));
 
   renderPanels();
-  renderBackground();renderChannels();
+  renderBackground();renderChannels();renderTypingTarget();
   $('remote-volume').textContent=!supported||features.volume===null?'Volume':(features.muted?'Muted':Math.round(features.volume)+'%');
   $('remote-volume').classList.toggle('stale-reading',!reachable);
   const mute=document.querySelector('[data-key="mute"]'),muted=features?.muted===true;
@@ -297,7 +298,33 @@ $('pair-form').addEventListener('submit',async e=>{
 $('reconnect').addEventListener('click',()=>check());
 $('connection-toggle').addEventListener('click',()=>{const open=$('connection-panel').hidden;$('connection-panel').hidden=!open;$('connection-toggle').setAttribute('aria-expanded',String(open));});
 $('keyboard-toggle').addEventListener('click',()=>{if(editing)return;const open=$('typing').hidden;$('typing').hidden=!open;$('keyboard-toggle').setAttribute('aria-expanded',String(open));if(open)$('text').focus();});
-$('typing').addEventListener('submit',async e=>{e.preventDefault();await queueRapid('text',{text:$('text').value},$('typing').querySelector('button'),'Text sent to the TV.');});
+function typingTarget(){
+  return features?.youtube===true&&keyboardPreference!=='tv'?'youtube':'tv';
+}
+function renderTypingTarget(){
+  const youtube=typingTarget()==='youtube',input=$('text');
+  $('text-target').querySelector('[value="youtube"]').disabled=features?.youtube!==true;
+  $('text-target').value=youtube?'youtube':'tv';
+  $('text-label').textContent=youtube?'Search YouTube':'Text';
+  $('typing-send').textContent=youtube?'Search':'Send';
+  input.placeholder=youtube?'Search YouTube…':'Type on TV…';
+  if(input.type!==(youtube?'search':'text'))input.type=youtube?'search':'text';
+  input.required=youtube;
+}
+$('text-target').addEventListener('change',()=>{
+  const selected=$('text-target').value;
+  if(selected==='youtube'||selected==='tv'){
+    keyboardPreference=selected;try{localStorage.setItem('raven-keyboard-target',selected);}catch{}
+  }
+  $('text').setCustomValidity('');renderTypingTarget();scheduleViewport();
+});
+$('text').addEventListener('input',()=>$('text').setCustomValidity(''));
+$('typing').addEventListener('submit',async event=>{
+  event.preventDefault();const input=$('text'),youtube=typingTarget()==='youtube';
+  if(youtube&&!input.value.trim()){input.setCustomValidity('Enter a search query.');input.reportValidity();return;}
+  if(youtube)await queueRapid('youtube/search',{query:input.value.trim()},$('typing-send'),'YouTube search opened.');
+  else await queueRapid('text',{text:input.value},$('typing-send'),'Keyboard request sent.');
+});
 $('forget').addEventListener('click',async()=>{
   if(busy)return;busy=true;mutationVersion++;state();
   try{await api('forget');nowPlaying=null;channelList=[];closeChannels();clearPhoto();appsList=[];appsLoaded=false;closeApps();paired=false;features=null;pairingOpen=false;$('pair-form').hidden=true;state();message('This phone is no longer paired.');}

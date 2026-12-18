@@ -5,6 +5,13 @@ import java.util.*;
 /** Parse a video identifier; never fetch or forward a supplied URL. */
 public final class VideoLinks {
     private VideoLinks(){}
+    public static String youtubeSearch(String input){
+        if(input==null||input.length()>500)throw new IllegalArgumentException("Enter a YouTube search (1–500 characters).");
+        for(int i=0;i<input.length();i++)if(Character.isISOControl(input.charAt(i)))throw new IllegalArgumentException("Enter a single-line YouTube search.");
+        String query=input.trim();if(query.isEmpty())throw new IllegalArgumentException("Enter a YouTube search.");
+        try{return "https://www.youtube.com/results?search_query="+URLEncoder.encode(query,"UTF-8").replace("+","%20");}
+        catch(java.io.UnsupportedEncodingException impossible){throw new AssertionError(impossible);}
+    }
     public static String youtube(String input){
         try{
             if(input==null||input.length()>2048)throw new IllegalArgumentException();

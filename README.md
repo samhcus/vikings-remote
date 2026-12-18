@@ -199,3 +199,16 @@ the fixed button rows rather than creating a blank spacer. Button feedback is
 local to the physical press; network replies do not flash other controls. Key,
 media, power and typing actions share a bounded ordered queue (eight waiting).
 Offline, editing and leaving the page cancel commands not yet sent.
+
+
+## YouTube searches from the text bar
+
+Open Keyboard and choose **YouTube search**, enter a query and press Search.
+This sends a fixed YouTube search intent to the installed F-Droid SmartTube app,
+instead of using Fire TV keyboard injection that some third-party apps ignore.
+YouTube search is the initial target when SmartTube is available; your explicit
+choice is saved on the phone. **TV keyboard** remains available for normal input,
+with acknowledgement of the request rather than a claim that every app consumed it.
+Searches use the existing bounded command queue. No extra app-usage, accessibility
+or keyboard permissions are needed. The native search integration follows
+[SmartTube's intent parser](https://github.com/yuliskov/SmartTube/blob/master/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/utils/IntentExtractor.java).
